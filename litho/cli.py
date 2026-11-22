@@ -28,6 +28,7 @@ import numpy as np
 from .config import load_config
 from .experiments import (
     build_fem,
+    fem_filename,
     fem_metrics,
     metrics_for_json,
     write_process_windows_csv,
@@ -197,11 +198,95 @@ def _yield(args: argparse.Namespace) -> int:
         "budgets": budgets,
         "runtime_s": time.perf_counter() - t0,
     }
-    out = Path(args.out) if args.out else Path("results") / f"yield_{mc['pattern']}.json"
+    from .experiments import yield_filename
+
+    out = Path(args.out) if args.out else Path("results") / yield_filename(mc["pattern"])
     write_json(out, payload)
     row = summary_row(mc, sens, budgets)
     write_summary_csv([row], args.summary)
     print(f"wrote {out} and {args.summary}")
+    return 0
+
+
+def _optimize(args: argparse.Namespace) -> int:
+    from .config import load_config as _load
+    from .experiments import (
+        fem_filename,
+        fem_metrics,
+        opt_fem_filename,
+        yield_filename,
+    )
+    from .optimize import optimize_pattern, verify_gradients
+    from .utils import read_json, versions, write_json
+    from .window import FEM
+
+    cfg = _load(args.config)
+    patterns = args.patterns or list(PATTERNS)
+    if args.quick:
+        iterations = args.iterations if args.iterations is not None else 40
+        samples = args.samples if args.samples is not None else 5000
+        verify_frac = 0.0
+    else:
+        iterations = args.iterations
+        samples = args.samples
+        verify_frac = args.verification_fraction
+    report = {
+        "config": str(args.config),
+        "seed": int(args.seed),
+        "patterns": {},
+        "versions": versions(),
+        "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    t_all = time.perf_counter()
+    for name in patterns:
+        fem_path = Path(args.fem_dir) / fem_filename(name)
+        if fem_path.exists():
+            baseline_fem = FEM.load(fem_path)
+        else:
+            from .experiments import build_fem
+
+            baseline_fem = build_fem(name, cfg, np.linspace(0.8, 1.2, 21),
+                                     np.linspace(-120, 120, 25))
+        ypath = Path(args.yield_dir) / yield_filename(name)
+        baseline_yield = None
+        if ypath.exists():
+            data = read_json(ypath)
+            baseline_yield = data.get("monte_carlo", data)
+        opt_fem_path = Path(args.results_dir) / opt_fem_filename(name)
+        t0 = time.perf_counter()
+        res = optimize_pattern(
+            name,
+            cfg,
+            baseline_fem=baseline_fem,
+            baseline_yield=baseline_yield,
+            seed=args.seed,
+            iterations=iterations,
+            n_samples_yield=samples,
+            verification_fraction=verify_frac,
+            save_fem=str(opt_fem_path),
+        )
+        res["runtime_s"] = time.perf_counter() - t0
+        res["baseline_fem_file"] = str(fem_path)
+        res["baseline_yield_file"] = str(ypath) if ypath.exists() else None
+        report["patterns"][name] = res
+        d = res["deltas"]
+        print(
+            f"{name:22s} yield {d['yield']['before']:.5f} -> {d['yield']['after']:.5f}  "
+            f"DOF5 {_fmt(d['dof_at_5pct_el_nm']['before'], 1)} -> "
+            f"{_fmt(d['dof_at_5pct_el_nm']['after'], 1)} nm  "
+            f"area {_fmt(d['rect_area_pct_nm']['before'], 1)} -> "
+            f"{_fmt(d['rect_area_pct_nm']['after'], 1)}  "
+            f"MEEF {_fmt(d['meef']['before'], 3)} -> {_fmt(d['meef']['after'], 3)}  "
+            f"({res['runtime_s']:.1f} s)"
+        )
+    if not args.skip_gradient:
+        try:
+            report["gradient_check"] = verify_gradients()
+        except Exception as exc:  # pragma: no cover
+            report["gradient_check"] = {"error": str(exc)}
+    report["runtime_s"] = time.perf_counter() - t_all
+    write_json(args.out, report)
+    print(f"wrote {args.out}  total {report['runtime_s']:.2f} s")
     return 0
 
 
@@ -292,8 +377,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--summary", default="results/yield_summary.csv")
     p.set_defaults(func=_yield)
 
+    p = sub.add_parser("optimize", help="differentiable setpoint/mask optimisation")
+    p.add_argument("--config", default="configs/arf_immersion.yaml")
+    p.add_argument("--patterns", nargs="+", default=None)
+    p.add_argument("--fem-dir", default="results")
+    p.add_argument("--yield-dir", default="results")
+    p.add_argument("--results-dir", default="results")
+    p.add_argument("--out", default="results/optimization_report.json")
+    p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--iterations", type=int, default=None)
+    p.add_argument("--samples", type=int, default=None)
+    p.add_argument("--verification-fraction", type=float, default=0.0)
+    p.add_argument("--skip-gradient", action="store_true")
+    p.add_argument("--quick", action="store_true")
+    p.set_defaults(func=_optimize)
+
     p = sub.add_parser("report", help="write process_windows.csv from FEM files")
-    p.add_argument("--fems", nargs="+", default=["results/fem_*.npz"])
+    p.add_argument("--fems", nargs="+",
+                   default=[f"results/{f}" for f in (fem_filename(n) for n in DEFAULT_PATTERNS)])
     p.add_argument("--out", default="results/process_windows.csv")
     p.add_argument("--json", default="results/process_windows.json")
     p.add_argument("--no-ellipse", action="store_true")

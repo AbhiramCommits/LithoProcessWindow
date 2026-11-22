@@ -46,8 +46,8 @@ PATTERNS: Dict[str, PatternSpec] = {
         builder="line_space",
         builder_kwargs=dict(pitch_nm=88.0, cd_nm=45.0, grid_nm=1.0, n_periods=8),
         bias_range_nm=(-5.0, 5.0),
-        sraf_width_range_nm=(0.0, 14.0),
-        sraf_offset_range_nm=(2.0, 10.0),
+        sraf_width_range_nm=None,
+        sraf_offset_range_nm=None,
     ),
     "semi_isolated_50nm": PatternSpec(
         name="semi_isolated_50nm",

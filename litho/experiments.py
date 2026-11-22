@@ -55,9 +55,113 @@ FEM_FILENAMES = {
     "contact_60nm": "fem_contact_60nm.npz",
 }
 
+YIELD_FILENAMES = {
+    "dense_45nm": "yield_dense45.json",
+    "semi_isolated_50nm": "yield_semi_isolated_50nm.json",
+    "contact_60nm": "yield_contact_60nm.json",
+}
+
 
 def fem_filename(pattern_name: str) -> str:
     return FEM_FILENAMES.get(pattern_name, f"fem_{pattern_name}.npz")
+
+
+def yield_filename(pattern_name: str) -> str:
+    return YIELD_FILENAMES.get(pattern_name, f"yield_{pattern_name}.json")
+
+
+def opt_fem_filename(pattern_name: str) -> str:
+    base = fem_filename(pattern_name)
+    if base.startswith("fem_"):
+        return "fem_opt_" + base[4:]
+    return "fem_opt_" + base
+
+
+def _attach_mask_cd_table(
+    fem: FEM,
+    mask: Mask,
+    config: LithoConfig,
+    resist: ResistConfig,
+    doses: Sequence[float],
+    focus: Sequence[float],
+    offsets: Sequence[float],
+    *,
+    n_jobs: int = 1,
+    model: str = "develop",
+    base_meta: Dict[str, Any] | None = None,
+) -> FEM:
+    offsets = sorted({float(o) for o in offsets} | {0.0})
+    cd_tab = []
+    status_tab = []
+    for off in offsets:
+        if abs(off) < 1e-12:
+            cd_tab.append(fem.cd)
+            status_tab.append(fem.status)
+            continue
+        m2 = with_bias(mask, off)
+        f2 = focus_exposure_matrix(
+            m2,
+            config.optical,
+            resist,
+            doses,
+            focus,
+            n_jobs=n_jobs,
+            model=model,
+            meta=dict(base_meta or {}),
+        )
+        cd_tab.append(f2.cd)
+        status_tab.append(f2.status)
+    fem.mask_cd_offsets = np.asarray(offsets, dtype=float)
+    fem.cd_mask = np.stack(cd_tab)
+    fem.status_mask = np.stack(status_tab)
+    fem.meta["mask_cd_offsets"] = list(map(float, offsets))
+    return fem
+
+
+def build_fem_from_mask(
+    mask: Mask,
+    config: LithoConfig,
+    resist: ResistConfig,
+    doses: Sequence[float],
+    focus: Sequence[float],
+    *,
+    meta: Dict[str, Any] | None = None,
+    mask_cd_offsets: Sequence[float] | None = (-3.0, 0.0, 3.0),
+    n_jobs: int = 1,
+    model: str = "develop",
+) -> FEM:
+    """Build a FEM (and optional 3-D mask-CD table) from an arbitrary mask."""
+    base_meta = dict(meta or {})
+    base_meta.setdefault("grid_nm", mask.meta.get("grid_nm", 1.0))
+    base_meta.setdefault("pitch_nm", mask.meta.get("pitch_nm"))
+    base_meta.setdefault("feature_type", mask.meta.get("feature_type"))
+    base_meta.setdefault("mask_meta", mask.meta)
+    base_meta.setdefault("optical", config.optical.to_dict())
+    base_meta.setdefault("resist", resist.to_dict())
+    fem = focus_exposure_matrix(
+        mask,
+        config.optical,
+        resist,
+        doses,
+        focus,
+        n_jobs=n_jobs,
+        model=model,
+        meta=base_meta,
+    )
+    if mask_cd_offsets:
+        _attach_mask_cd_table(
+            fem,
+            mask,
+            config,
+            resist,
+            doses,
+            focus,
+            mask_cd_offsets,
+            n_jobs=n_jobs,
+            model=model,
+            base_meta=base_meta,
+        )
+    return fem
 
 
 def build_fem(
@@ -105,31 +209,18 @@ def build_fem(
         meta=base_meta,
     )
     if mask_cd_offsets:
-        offsets = sorted({float(o) for o in mask_cd_offsets} | {0.0})
-        cd_tab = []
-        status_tab = []
-        for off in offsets:
-            if abs(off) < 1e-12:
-                cd_tab.append(fem.cd)
-                status_tab.append(fem.status)
-                continue
-            m2 = with_bias(mask, off)
-            f2 = focus_exposure_matrix(
-                m2,
-                config.optical,
-                resist,
-                doses,
-                focus,
-                n_jobs=n_jobs,
-                model=model,
-                meta=dict(base_meta),
-            )
-            cd_tab.append(f2.cd)
-            status_tab.append(f2.status)
-        fem.mask_cd_offsets = np.asarray(offsets, dtype=float)
-        fem.cd_mask = np.stack(cd_tab)
-        fem.status_mask = np.stack(status_tab)
-        fem.meta["mask_cd_offsets"] = list(map(float, offsets))
+        _attach_mask_cd_table(
+            fem,
+            mask,
+            config,
+            resist,
+            doses,
+            focus,
+            mask_cd_offsets,
+            n_jobs=n_jobs,
+            model=model,
+            base_meta=base_meta,
+        )
     return fem
 
 

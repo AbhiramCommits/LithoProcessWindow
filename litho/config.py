@@ -193,14 +193,16 @@ class LithoConfig:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "LithoConfig":
         data = dict(data or {})
+        od = asdict(OptimConfig())
+        for k, v in data.get("optim", {}).items():
+            if k in ("corner_dose_offsets_pct", "corner_focus_offsets_nm"):
+                v = tuple(v)
+            od[k] = v
         return cls(
             optical=OpticalConfig.from_dict(data.get("optical", {})),
             resist=ResistConfig.from_dict(data.get("resist", {})),
             process=ProcessConfig.from_dict(data.get("process", {})),
-            optim=asdict(OptimConfig()) | {
-                k: tuple(v) if isinstance(v, list) else v
-                for k, v in data.get("optim", {}).items()
-            },
+            optim=OptimConfig(**od),
         )
 
     def save(self, path: str | Path) -> None:
