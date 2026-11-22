@@ -40,6 +40,9 @@ class FEM:
     nils: np.ndarray
     status: np.ndarray
     meta: Dict[str, Any] = field(default_factory=dict)
+    mask_cd_offsets: np.ndarray | None = None
+    cd_mask: np.ndarray | None = None
+    status_mask: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         self.doses = np.asarray(self.doses, dtype=float)
@@ -49,6 +52,18 @@ class FEM:
         self.status = np.asarray(self.status).astype(str)
         if self.cd.shape != (self.doses.size, self.focus.size):
             raise ValueError("CD grid shape must be (n_doses, n_focus)")
+        if self.mask_cd_offsets is not None:
+            self.mask_cd_offsets = np.asarray(self.mask_cd_offsets, dtype=float)
+            if self.cd_mask is not None:
+                self.cd_mask = np.asarray(self.cd_mask, dtype=float)
+                if self.cd_mask.shape != (
+                    self.mask_cd_offsets.size, self.doses.size, self.focus.size
+                ):
+                    raise ValueError("cd_mask shape must be (n_mask, n_doses, n_focus)")
+                if not np.any(np.abs(self.mask_cd_offsets) < 1e-12):
+                    raise ValueError("mask_cd_offsets must include the nominal 0 point")
+            if self.status_mask is not None:
+                self.status_mask = np.asarray(self.status_mask).astype(str)
 
     def save(self, path: str | Path) -> None:
         path = Path(path)
@@ -62,6 +77,12 @@ class FEM:
             "status": self.status,
             "meta_json": np.asarray(json.dumps(_jsonable(self.meta), sort_keys=True)),
         }
+        if self.mask_cd_offsets is not None:
+            payload["mask_cd_offsets"] = self.mask_cd_offsets
+        if self.cd_mask is not None:
+            payload["cd_mask"] = self.cd_mask
+        if self.status_mask is not None:
+            payload["status_mask"] = self.status_mask
         if isinstance(mask, Mask):
             payload["mask_transmission"] = mask.transmission
             payload["mask_meta_json"] = np.asarray(
@@ -85,6 +106,13 @@ class FEM:
                 nils=np.asarray(z["nils"]),
                 status=np.asarray(z["status"]),
                 meta=meta,
+                mask_cd_offsets=np.asarray(z["mask_cd_offsets"])
+                if "mask_cd_offsets" in z
+                else None,
+                cd_mask=np.asarray(z["cd_mask"]) if "cd_mask" in z else None,
+                status_mask=np.asarray(z["status_mask"])
+                if "status_mask" in z
+                else None,
             )
 
     @property

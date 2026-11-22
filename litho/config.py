@@ -136,13 +136,13 @@ class ProcessConfig:
     el_target_pct: float = 5.0
     dof_target_nm: float = 100.0
 
-    dose_3sigma_pct: float = 4.5
-    focus_3sigma_nm: float = 75.0
-    mask_cd_3sigma_nm: float = 3.0
-    threshold_3sigma_pct: float = 6.0
+    dose_3sigma_pct: float = 3.0
+    focus_3sigma_nm: float = 45.0
+    mask_cd_3sigma_nm: float = 1.5
+    threshold_3sigma_pct: float = 2.0
 
-    topography_nm: float = 15.0
-    tilt_nm_per_mm: float = 3.0
+    topography_nm: float = 10.0
+    tilt_nm_per_mm: float = 2.0
     field_mm: float = 1.0
 
     def to_dict(self) -> Dict[str, Any]:

@@ -10,6 +10,7 @@ import numpy as np
 
 from .calibrate import calibrate_threshold
 from .config import LithoConfig, ProcessConfig, ResistConfig
+from .masks import with_bias
 from .patterns import get_pattern
 from .utils import jsonable, read_json
 from .window import FEM, focus_exposure_matrix, window_summary
@@ -71,6 +72,7 @@ def build_fem(
     n_jobs: int = 1,
     model: str = "develop",
     psm: str | None = None,
+    mask_cd_offsets: Sequence[float] | None = (-3.0, 0.0, 3.0),
 ) -> FEM:
     spec = get_pattern(pattern_name)
     mask = spec.build(**({"psm": psm} if psm else {}))
@@ -80,6 +82,18 @@ def build_fem(
         th = float(threshold)
         source = "explicit"
     proc = process or config.process
+    base_meta = {
+        "pattern": pattern_name,
+        "target_cd_nm": spec.target_cd_nm,
+        "cd_tolerance_pct": spec.cd_tolerance_pct,
+        "nominal_dose": 1.0,
+        "nominal_focus_nm": 0.0,
+        "calibrated_threshold": th,
+        "threshold_source": source,
+        "process": proc.to_dict(),
+        "builder": spec.builder,
+        "builder_kwargs": spec.builder_kwargs,
+    }
     fem = focus_exposure_matrix(
         mask,
         config.optical,
@@ -88,19 +102,34 @@ def build_fem(
         focus,
         n_jobs=n_jobs,
         model=model,
-        meta={
-            "pattern": pattern_name,
-            "target_cd_nm": spec.target_cd_nm,
-            "cd_tolerance_pct": spec.cd_tolerance_pct,
-            "nominal_dose": 1.0,
-            "nominal_focus_nm": 0.0,
-            "calibrated_threshold": th,
-            "threshold_source": source,
-            "process": proc.to_dict(),
-            "builder": spec.builder,
-            "builder_kwargs": spec.builder_kwargs,
-        },
+        meta=base_meta,
     )
+    if mask_cd_offsets:
+        offsets = sorted({float(o) for o in mask_cd_offsets} | {0.0})
+        cd_tab = []
+        status_tab = []
+        for off in offsets:
+            if abs(off) < 1e-12:
+                cd_tab.append(fem.cd)
+                status_tab.append(fem.status)
+                continue
+            m2 = with_bias(mask, off)
+            f2 = focus_exposure_matrix(
+                m2,
+                config.optical,
+                resist,
+                doses,
+                focus,
+                n_jobs=n_jobs,
+                model=model,
+                meta=dict(base_meta),
+            )
+            cd_tab.append(f2.cd)
+            status_tab.append(f2.status)
+        fem.mask_cd_offsets = np.asarray(offsets, dtype=float)
+        fem.cd_mask = np.stack(cd_tab)
+        fem.status_mask = np.stack(status_tab)
+        fem.meta["mask_cd_offsets"] = list(map(float, offsets))
     return fem
 
 

@@ -41,12 +41,19 @@ def main() -> int:
     ap.add_argument("--outdir", default="results")
     ap.add_argument("--n-jobs", type=int, default=1)
     ap.add_argument("--model", default="develop", choices=["develop", "threshold"])
+    ap.add_argument("--mask-offsets", default="-3,0,3",
+                    help="mask-CD offsets (nm) for the 3-D yield table; empty to skip")
     ap.add_argument("--no-ellipse", action="store_true")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
     doses = parse_range(args.dose)
     focus = parse_range(args.focus)
+    offsets = (
+        [float(v) for v in args.mask_offsets.replace(" ", ",").split(",") if v]
+        if args.mask_offsets
+        else None
+    )
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     t_all = time.perf_counter()
@@ -62,6 +69,7 @@ def main() -> int:
             process=cfg.process,
             n_jobs=args.n_jobs,
             model=args.model,
+            mask_cd_offsets=offsets,
         )
         path = outdir / fem_filename(name)
         fem.save(path)

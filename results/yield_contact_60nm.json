@@ -1,0 +1,388 @@
+{
+  "budgets": {
+    "dose_pct": {
+      "budget_3sigma": 8.333333333333334,
+      "budget_status": "ok",
+      "meef": 3.496189858422426,
+      "n_samples": 20000,
+      "others_zero": true,
+      "parameter": "dose_pct",
+      "seed": 2026,
+      "sigmas_3sigma": {
+        "dose_pct": 3.0,
+        "focus_nm": 45.0,
+        "mask_cd_nm": 1.5,
+        "threshold_pct": 2.0,
+        "tilt_nm_per_mm": 2.0,
+        "topography_nm": 10.0
+      },
+      "target_yield": 0.997,
+      "values": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0
+      ],
+      "yield": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.9999,
+        0.99945,
+        0.9981,
+        0.9948,
+        0.98745,
+        0.9777,
+        0.96395
+      ]
+    },
+    "focus_nm": {
+      "budget_3sigma": 61.46341463414636,
+      "budget_status": "ok",
+      "meef": 3.496189858422426,
+      "n_samples": 20000,
+      "others_zero": true,
+      "parameter": "focus_nm",
+      "seed": 2026,
+      "sigmas_3sigma": {
+        "dose_pct": 3.0,
+        "focus_nm": 45.0,
+        "mask_cd_nm": 1.5,
+        "threshold_pct": 2.0,
+        "tilt_nm_per_mm": 2.0,
+        "topography_nm": 10.0
+      },
+      "target_yield": 0.997,
+      "values": [
+        0.0,
+        10.0,
+        20.0,
+        30.0,
+        40.0,
+        50.0,
+        60.0,
+        70.0,
+        80.0,
+        90.0,
+        100.0,
+        110.0,
+        120.0,
+        130.0,
+        140.0,
+        150.0,
+        160.0,
+        170.0,
+        180.0,
+        190.0,
+        200.0
+      ],
+      "yield": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.99975,
+        0.9979,
+        0.99175,
+        0.98125,
+        0.96585,
+        0.94565,
+        0.92245,
+        0.89655,
+        0.86695,
+        0.8397,
+        0.8133,
+        0.7857,
+        0.76075,
+        0.7329,
+        0.707,
+        0.68225
+      ]
+    },
+    "mask_cd_nm": {
+      "budget_3sigma": 1.5738007380073804,
+      "budget_status": "ok",
+      "meef": 3.496189858422426,
+      "n_samples": 20000,
+      "others_zero": true,
+      "parameter": "mask_cd_nm",
+      "seed": 2026,
+      "sigmas_3sigma": {
+        "dose_pct": 3.0,
+        "focus_nm": 45.0,
+        "mask_cd_nm": 1.5,
+        "threshold_pct": 2.0,
+        "tilt_nm_per_mm": 2.0,
+        "topography_nm": 10.0
+      },
+      "target_yield": 0.997,
+      "values": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0
+      ],
+      "yield": [
+        1.0,
+        1.0,
+        1.0,
+        0.999,
+        0.98545,
+        0.9534,
+        0.90465,
+        0.84815,
+        0.7892,
+        0.73485,
+        0.68425,
+        0.6374,
+        0.59685,
+        0.55985,
+        0.5264,
+        0.49755,
+        0.4725
+      ]
+    },
+    "threshold_pct": {
+      "budget_3sigma": 8.746031746031738,
+      "budget_status": "ok",
+      "meef": 3.496189858422426,
+      "n_samples": 20000,
+      "others_zero": true,
+      "parameter": "threshold_pct",
+      "seed": 2026,
+      "sigmas_3sigma": {
+        "dose_pct": 3.0,
+        "focus_nm": 45.0,
+        "mask_cd_nm": 1.5,
+        "threshold_pct": 2.0,
+        "tilt_nm_per_mm": 2.0,
+        "topography_nm": 10.0
+      },
+      "target_yield": 0.997,
+      "values": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+        14.0,
+        15.0,
+        16.0
+      ],
+      "yield": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.99995,
+        0.9999,
+        0.99935,
+        0.9962,
+        0.9906,
+        0.98175,
+        0.96845,
+        0.9531,
+        0.9354,
+        0.91635,
+        0.89305
+      ]
+    }
+  },
+  "fem_file": "results/fem_contact_60nm.npz",
+  "monte_carlo": {
+    "cd_3sigma_high_nm": 65.67599939007133,
+    "cd_3sigma_low_nm": 53.216839512288026,
+    "cd_3sigma_range_nm": 12.459159877783293,
+    "cd_mean_nm": 59.44641945117967,
+    "cd_sigma_nm": 2.0765266462972156,
+    "cd_spec_nm": [
+      54.0,
+      66.0
+    ],
+    "dose_sensitivity_nm_per_ln_dose": 69.52265797357003,
+    "failure_counts": {
+      "bridge": 0,
+      "cd_too_large": 26,
+      "cd_too_small": 337,
+      "no_print": 0,
+      "other": 0,
+      "out_of_range": 0
+    },
+    "failure_fractions": {
+      "bridge": 0.0,
+      "cd_too_large": 0.00052,
+      "cd_too_small": 0.00674,
+      "no_print": 0.0,
+      "other": 0.0,
+      "out_of_range": 0.0
+    },
+    "meef": 3.496189858422426,
+    "n_cd_valid": 50000,
+    "n_samples": 50000,
+    "nominal_dose": 1.0,
+    "nominal_focus_nm": 0.0,
+    "pattern": "contact_60nm",
+    "runtime_s": 298.5505549169611,
+    "seed": 2026,
+    "sigmas_3sigma": {
+      "dose_pct": 3.0,
+      "focus_nm": 45.0,
+      "mask_cd_nm": 1.5,
+      "threshold_pct": 2.0,
+      "tilt_nm_per_mm": 2.0,
+      "topography_nm": 10.0
+    },
+    "target_cd_nm": 60.0,
+    "verification": {
+      "example_predicted_nm": [
+        57.87948360369657,
+        59.75490741806162,
+        54.77627269773029,
+        53.973121055514284,
+        55.43547313963005
+      ],
+      "example_simulated_nm": [
+        58.089681438174125,
+        59.81981290668223,
+        55.08561527137687,
+        54.33031464872005,
+        55.599630676695696
+      ],
+      "fraction_verified": 0.02,
+      "interp_bias_nm": -0.12748550591961344,
+      "interp_max_error_nm": 0.45310142464324343,
+      "interp_mean_error_nm": -0.12748550591961344,
+      "interp_rms_error_nm": 0.15156524124225482,
+      "n_requested": 1000,
+      "n_verified": 1000,
+      "requested_fraction": 0.02,
+      "status": "ok"
+    },
+    "yield": 0.99274,
+    "yield_loss_total": 0.007260000000000044
+  },
+  "pattern": "contact_60nm",
+  "runtime_s": 303.23647245799657,
+  "sensitivity": {
+    "dose_sensitivity_nm_per_ln_dose": 69.52265797357003,
+    "meef": 3.496189858422426,
+    "oat": {
+      "dose": {
+        "cd_mean_nm": 59.858572935733235,
+        "cd_sigma_nm": 0.7002562388052828
+      },
+      "focus": {
+        "cd_mean_nm": 59.59493069155319,
+        "cd_sigma_nm": 0.5341182814571757
+      },
+      "mask_cd": {
+        "cd_mean_nm": 59.74764690148743,
+        "cd_sigma_nm": 1.7976228797896026
+      },
+      "resist_threshold": {
+        "cd_mean_nm": 59.880533137088435,
+        "cd_sigma_nm": 0.46178164251989595
+      }
+    },
+    "oat_variance_fraction": {
+      "dose": 0.11618964214972384,
+      "focus": 0.06759714077324193,
+      "mask_cd": 0.7656858382905988,
+      "resist_threshold": 0.05052737878643561
+    },
+    "ranked_sources": [
+      "mask_cd",
+      "dose",
+      "resist_threshold",
+      "focus"
+    ],
+    "ranked_table": [
+      {
+        "oat_cd_sigma_nm": 1.7976228797896026,
+        "oat_variance_fraction": 0.7656858382905988,
+        "sobol_first_order": 0.7542579010150563,
+        "source": "mask_cd"
+      },
+      {
+        "oat_cd_sigma_nm": 0.7002562388052828,
+        "oat_variance_fraction": 0.11618964214972384,
+        "sobol_first_order": 0.13709987910858293,
+        "source": "dose"
+      },
+      {
+        "oat_cd_sigma_nm": 0.46178164251989595,
+        "oat_variance_fraction": 0.05052737878643561,
+        "sobol_first_order": 0.054588987223531504,
+        "source": "resist_threshold"
+      },
+      {
+        "oat_cd_sigma_nm": 0.5341182814571757,
+        "oat_variance_fraction": 0.06759714077324193,
+        "sobol_first_order": 0.05405323265282941,
+        "source": "focus"
+      }
+    ],
+    "seed": 2026,
+    "sigmas_3sigma": {
+      "dose_pct": 3.0,
+      "focus_nm": 45.0,
+      "mask_cd_nm": 1.5,
+      "threshold_pct": 2.0,
+      "tilt_nm_per_mm": 2.0,
+      "topography_nm": 10.0
+    },
+    "sobol_first_order": {
+      "dose": 0.13709987910858293,
+      "focus": 0.05405323265282941,
+      "mask_cd": 0.7542579010150563,
+      "resist_threshold": 0.054588987223531504
+    },
+    "sobol_first_order_raw": {
+      "dose": 0.14658095619968145,
+      "focus": 0.057791258310741715,
+      "mask_cd": 0.8064182482931904,
+      "resist_threshold": 0.05836406273458564
+    },
+    "sobol_normalized": true,
+    "sobol_samples": 262144,
+    "sobol_sum": 1.0000000000000002,
+    "sobol_sum_raw": 1.0691545255381991
+  }
+}

@@ -1,7 +1,7 @@
 {
   "calibrated_threshold": 0.2667228248823225,
   "config": "configs/arf_immersion.yaml",
-  "generated_utc": "2026-11-22T06:55:33.613330+00:00",
+  "generated_utc": "2026-11-22T07:08:11.597186+00:00",
   "optical": {
     "NA": 1.35,
     "defocus_model": "exact",
@@ -16,8 +16,8 @@
   "patterns": {
     "contact_60nm": {
       "bracket": [
-        0.15062588616636688,
-        0.15429273989954867
+        0.15062566352182577,
+        0.1542925182763128
       ],
       "build": "contact_array",
       "builder_kwargs": {
@@ -27,20 +27,20 @@
         "pitch_nm": 120.0,
         "tone": "dark_field"
       },
-      "cd_develop_nm": 60.00000080001803,
-      "cd_threshold_fast_nm": 60.00719001437744,
+      "cd_develop_nm": 59.999999659792195,
+      "cd_threshold_fast_nm": 59.9999996677837,
       "dose": 1.0,
-      "fast_path_error_nm": 0.007189214359414109,
+      "fast_path_error_nm": 7.991502570803277e-09,
       "focus_nm": 0.0,
-      "intensity_max": 0.23750928809407726,
-      "intensity_min": 0.014244155295648576,
+      "intensity_max": 0.237470279087983,
+      "intensity_min": 0.014230929392860636,
       "n_brackets": 1,
       "psm": "binary",
-      "roundtrip_error_nm": 8.000180287126568e-07,
-      "runtime_s": 3.6828070000046864,
+      "roundtrip_error_nm": -3.402078050385171e-07,
+      "runtime_s": 2.2314153750194237,
       "scan_points": 260,
       "target_cd_nm": 60.0,
-      "threshold": 0.15092875828308436
+      "threshold": 0.1509119395023599
     },
     "dense_45nm": {
       "bracket": [
@@ -64,15 +64,15 @@
       "n_brackets": 1,
       "psm": "binary",
       "roundtrip_error_nm": -8.34948854162576e-05,
-      "runtime_s": 0.02543212496675551,
+      "runtime_s": 0.012345416005700827,
       "scan_points": 260,
       "target_cd_nm": 45.0,
       "threshold": 0.2667228248823225
     },
     "semi_isolated_50nm": {
       "bracket": [
-        0.42550657280907545,
-        0.4299834355941202
+        0.42550580466754295,
+        0.4299826665784841
       ],
       "build": "isolated_line",
       "builder_kwargs": {
@@ -80,20 +80,20 @@
         "field_nm": 1280.0,
         "grid_nm": 1.0
       },
-      "cd_develop_nm": 49.99998540683873,
-      "cd_threshold_fast_nm": 49.992294525626676,
+      "cd_develop_nm": 49.9999990007168,
+      "cd_threshold_fast_nm": 49.999998996680006,
       "dose": 1.0,
-      "fast_path_error_nm": -0.007690881212056411,
+      "fast_path_error_nm": -4.036792233819142e-09,
       "focus_nm": 0.0,
-      "intensity_max": 1.0123382020360605,
-      "intensity_min": 0.2340735507431458,
+      "intensity_max": 1.0123374086720258,
+      "intensity_min": 0.23403925195383296,
       "n_brackets": 1,
       "psm": "binary",
-      "roundtrip_error_nm": -1.4593161267839605e-05,
-      "runtime_s": 0.04677754105068743,
+      "roundtrip_error_nm": -9.99283201963408e-07,
+      "runtime_s": 0.01745766692329198,
       "scan_points": 260,
       "target_cd_nm": 50.0,
-      "threshold": 0.4299308334527303
+      "threshold": 0.42995074133256544
     }
   },
   "reference_pattern": "dense_45nm",
@@ -106,7 +106,7 @@
     "dose_nominal": 1.0,
     "threshold": 0.3
   },
-  "runtime_s": 11.971631624968722,
+  "runtime_s": 4.538138166069984,
   "versions": {
     "matplotlib": "3.11.2",
     "numpy": "2.4.6",

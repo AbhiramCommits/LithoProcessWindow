@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import glob
 import sys
+import time
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -68,6 +69,11 @@ def _fem(args: argparse.Namespace) -> int:
         n_jobs=args.n_jobs,
         model=args.model,
         psm=args.psm,
+        mask_cd_offsets=(
+            [float(v) for v in args.mask_offsets.replace(" ", ",").split(",") if v]
+            if args.mask_offsets
+            else None
+        ),
     )
     out = Path(args.out) if args.out else Path("results") / f"fem_{args.pattern}.npz"
     fem.save(out)
@@ -117,6 +123,86 @@ def _fmt(v, nd=3) -> str:
     if not np.isfinite(v):
         return "nan"
     return f"{v:.{nd}f}"
+
+
+def _yield(args: argparse.Namespace) -> int:
+    from .config import ProcessConfig
+    from .utils import jsonable, write_json
+    from .yield_model import (
+        monte_carlo_yield,
+        sensitivity,
+        summary_row,
+        write_summary_csv,
+        yield_vs_parameter,
+    )
+
+    fem = FEM.load(args.fem)
+    proc = ProcessConfig.from_dict(fem.meta.get("process", {}))
+    sigmas = {
+        "dose_pct": args.dose_3sigma if args.dose_3sigma is not None else proc.dose_3sigma_pct,
+        "focus_nm": args.focus_3sigma if args.focus_3sigma is not None else proc.focus_3sigma_nm,
+        "mask_cd_nm": args.mask_3sigma if args.mask_3sigma is not None else proc.mask_cd_3sigma_nm,
+        "threshold_pct": args.threshold_3sigma if args.threshold_3sigma is not None
+        else proc.threshold_3sigma_pct,
+        "topography_nm": proc.topography_nm,
+        "tilt_nm_per_mm": proc.tilt_nm_per_mm,
+    }
+    t0 = time.perf_counter()
+    mc = monte_carlo_yield(
+        fem,
+        sigmas,
+        n_samples=args.samples,
+        seed=args.seed,
+        verification_fraction=args.verification_fraction,
+        verification_max=args.verification_max,
+    )
+    print(
+        f"{mc['pattern']}: yield={mc['yield']:.6f} "
+        f"({mc['yield_loss_total'] * 100:.4f}% loss), "
+        f"CD={mc['cd_mean_nm']:.3f} +/- {mc['cd_sigma_nm']:.3f} nm "
+        f"(3s {mc['cd_3sigma_low_nm']:.3f}..{mc['cd_3sigma_high_nm']:.3f}), "
+        f"verify RMS={mc['verification'].get('interp_rms_error_nm'):.4f} nm "
+        f"on {mc['verification'].get('n_verified')} samples"
+    )
+    sens = sensitivity(
+        fem,
+        sigmas,
+        n_samples=args.sensitivity_samples,
+        sobol_n=args.sobol_samples,
+        seed=args.seed,
+    )
+    print(f"  Sobol ranking: {sens['ranked_sources']}")
+    budgets = {}
+    if not args.skip_budget:
+        for key in ("dose_pct", "focus_nm", "mask_cd_nm", "threshold_pct"):
+            budgets[key] = yield_vs_parameter(
+                fem,
+                sigmas,
+                parameter=key,
+                n_samples=args.budget_samples,
+                seed=args.seed,
+                target_yield=args.target_yield,
+                others_zero=(args.budget_mode == "zero"),
+            )
+            b = budgets[key]["budget_3sigma"]
+            print(
+                f"  budget {key:14s}: 3s={b:.4f} "
+                f"({budgets[key]['budget_status']}) for {args.target_yield:.4%} yield"
+            )
+    payload = {
+        "pattern": mc["pattern"],
+        "fem_file": str(args.fem),
+        "monte_carlo": mc,
+        "sensitivity": sens,
+        "budgets": budgets,
+        "runtime_s": time.perf_counter() - t0,
+    }
+    out = Path(args.out) if args.out else Path("results") / f"yield_{mc['pattern']}.json"
+    write_json(out, payload)
+    row = summary_row(mc, sens, budgets)
+    write_summary_csv([row], args.summary)
+    print(f"wrote {out} and {args.summary}")
+    return 0
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -175,6 +261,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--psm", default=None, choices=[None, "binary", "att"])
     p.add_argument("--model", default="develop", choices=["develop", "threshold"])
     p.add_argument("--n-jobs", type=int, default=1)
+    p.add_argument("--mask-offsets", default="-3,0,3",
+                   help="mask-CD offsets (nm) for the 3-D yield table; empty to skip")
     p.set_defaults(func=_fem)
 
     p = sub.add_parser("window", help="extract process-window metrics from a FEM")
@@ -182,6 +270,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default=None)
     p.add_argument("--no-ellipse", action="store_true")
     p.set_defaults(func=_window)
+
+    p = sub.add_parser("yield", help="Monte-Carlo yield and Sobol sensitivity")
+    p.add_argument("--fem", required=True)
+    p.add_argument("--samples", type=int, default=100_000)
+    p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--verification-fraction", type=float, default=0.02)
+    p.add_argument("--verification-max", type=int, default=2000)
+    p.add_argument("--sensitivity-samples", type=int, default=50_000)
+    p.add_argument("--sobol-samples", type=int, default=262_144)
+    p.add_argument("--budget-samples", type=int, default=20_000)
+    p.add_argument("--target-yield", type=float, default=0.997)
+    p.add_argument("--budget-mode", choices=["zero", "nominal"], default="zero",
+                   help="other noise sources at zero (single-source budget) or nominal")
+    p.add_argument("--skip-budget", action="store_true")
+    p.add_argument("--dose-3sigma", type=float, default=None)
+    p.add_argument("--focus-3sigma", type=float, default=None)
+    p.add_argument("--mask-3sigma", type=float, default=None)
+    p.add_argument("--threshold-3sigma", type=float, default=None)
+    p.add_argument("--out", default=None)
+    p.add_argument("--summary", default="results/yield_summary.csv")
+    p.set_defaults(func=_yield)
 
     p = sub.add_parser("report", help="write process_windows.csv from FEM files")
     p.add_argument("--fems", nargs="+", default=["results/fem_*.npz"])

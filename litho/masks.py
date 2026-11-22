@@ -72,6 +72,21 @@ def _interval_mask(x: np.ndarray, center_nm: float, width_nm: float) -> np.ndarr
     return (x >= lo) & (x < hi)
 
 
+def _interval_coverage(
+    x: np.ndarray, center_nm: float, width_nm: float, grid_nm: float
+) -> np.ndarray:
+    """Fractional pixel coverage of a 1-D interval (anti-aliased rasterisation).
+
+    This makes a sub-nm mask-CD bias continuous instead of snapping to the
+    nearest whole pixel, which is essential for Monte-Carlo mask-CD noise.
+    """
+    lo = center_nm - 0.5 * width_nm
+    hi = center_nm + 0.5 * width_nm
+    left = np.maximum(x - 0.5 * grid_nm, lo)
+    right = np.minimum(x + 0.5 * grid_nm, hi)
+    return np.clip((right - left) / grid_nm, 0.0, 1.0)
+
+
 def _finalize_1d(
     transmission: np.ndarray,
     *,
@@ -124,12 +139,14 @@ def line_space(
     if abs(n * grid_nm - field_nm) > 1e-6:
         raise ValueError("grid_nm must divide pitch_nm * n_periods exactly")
     x = _pixel_axis(n, grid_nm)
-    dark = np.zeros(n, dtype=bool)
+    cov = np.zeros(n, dtype=float)
     for j in range(n_periods):
         center = -0.5 * field_nm + (j + 0.5) * pitch_nm
-        dark |= _interval_mask(x, center, cd_nm)
-    t = np.ones(n, dtype=complex if psm != "binary" else float)
-    t[dark] = _dark_transmission(psm)
+        cov = np.maximum(cov, _interval_coverage(x, center, cd_nm, grid_nm))
+    dark_t = _dark_transmission(psm)
+    t = 1.0 + cov * (dark_t - 1.0)
+    if psm == "binary":
+        t = np.real(t)
     return _finalize_1d(
         t,
         grid_nm=grid_nm,
@@ -156,9 +173,11 @@ def isolated_line(
     if abs(n * grid_nm - field_nm) > 1e-6:
         raise ValueError("grid_nm must divide field_nm exactly")
     x = _pixel_axis(n, grid_nm)
-    dark = _interval_mask(x, 0.0, cd_nm)
-    t = np.ones(n, dtype=complex if psm != "binary" else float)
-    t[dark] = _dark_transmission(psm)
+    cov = _interval_coverage(x, 0.0, cd_nm, grid_nm)
+    dark_t = _dark_transmission(psm)
+    t = 1.0 + cov * (dark_t - 1.0)
+    if psm == "binary":
+        t = np.real(t)
     return _finalize_1d(
         t,
         grid_nm=grid_nm,
@@ -200,22 +219,21 @@ def contact_array(
         raise ValueError("grid_nm must divide pitch_nm * n_periods exactly")
     x = _pixel_axis(n, grid_nm)
     y = _pixel_axis(n, grid_nm)
-    hole = np.zeros((n, n), dtype=bool)
+    cov = np.zeros((n, n), dtype=float)
     for j in range(n_periods):
         cx = -0.5 * field_nm + (j + 0.5) * pitch_nm
+        covx = _interval_coverage(x, cx, cd_nm, grid_nm)
         for i in range(n_periods):
             cy = -0.5 * field_nm + (i + 0.5) * pitch_nm
-            hole |= np.outer(
-                _interval_mask(y, cy, cd_nm), _interval_mask(x, cx, cd_nm)
-            )
+            covy = _interval_coverage(y, cy, cd_nm, grid_nm)
+            cov = np.maximum(cov, np.outer(covy, covx))
     dark_t = _dark_transmission(psm)
-    complex_dtype = psm != "binary"
     if tone == "dark_field":
-        t = np.full((n, n), dark_t, dtype=complex if complex_dtype else float)
-        t[hole] = CLEAR_TRANSMISSION
+        t = dark_t + cov * (CLEAR_TRANSMISSION - dark_t)
     else:
-        t = np.ones((n, n), dtype=complex if complex_dtype else float)
-        t[hole] = dark_t
+        t = 1.0 + cov * (dark_t - 1.0)
+    if psm == "binary":
+        t = np.real(t)
     meta: Dict[str, Any] = {
         "grid_nm": float(grid_nm),
         "cd_nm": float(cd_nm),
@@ -271,9 +289,7 @@ def with_sraf(
     t = np.array(m.transmission, copy=True)
     grid = float(meta["grid_nm"])
     x = _pixel_axis(t.size, grid)
-    dark_t = float(np.real(t[np.abs(t - 1.0) > 1e-9][0])) if np.any(
-        np.abs(t - 1.0) > 1e-9
-    ) else _dark_transmission(meta.get("psm", "binary"))
+    dark_t = _dark_transmission(meta.get("psm", "binary"))
     if sraf_transmission is None:
         sraf_transmission = dark_t
     if np.iscomplexobj(t):
@@ -281,7 +297,8 @@ def with_sraf(
     else:
         sraf_t = float(np.real(sraf_transmission))
 
-    dark = np.abs(t - 1.0) > 1e-9
+    # Feature mask at the 50% transmission contour.
+    dark = np.abs(t - 1.0) > 0.5 * np.abs(dark_t - 1.0)
     # Contiguous dark runs.
     padded = np.concatenate(([False], dark, [False]))
     edges = np.flatnonzero(np.diff(padded.astype(np.int8)))
@@ -309,7 +326,8 @@ def with_sraf(
         if np.any(dark & sel) or np.any(occupied & sel):
             continue
         occupied |= sel
-        t[sel] = sraf_t
+        cov = _interval_coverage(x, 0.5 * (a + b), b - a, grid)
+        t = t * (1.0 - cov) + sraf_t * cov
         centers.append(0.5 * (a + b))
         added += 1
 
@@ -359,7 +377,18 @@ def with_bias(
         return _distance_bias(m, bias_nm)
     new_meta = dict(out.meta)
     new_meta["bias_nm"] = float(meta.get("bias_nm", 0.0)) + float(bias_nm)
-    if "sraf" in meta:
+    if meta.get("sraf", {}).get("applied") and out.transmission.ndim == 1:
+        # Re-apply assist features using the same width/offset so that a biased
+        # mask keeps its SRAFs (needed for MEEF and yield verification).
+        out2 = with_sraf(
+            out,
+            float(meta["sraf"]["width_nm"]),
+            float(meta["sraf"]["offset_nm"]),
+        )
+        new_meta = dict(out2.meta)
+        new_meta["bias_nm"] = float(meta.get("bias_nm", 0.0)) + float(bias_nm)
+        out = out2
+    if "sraf" in meta and "sraf" not in new_meta:
         new_meta["sraf"] = meta["sraf"]
     if abs(bias_nm) > 1e-12:
         new_meta["rebuilt_with_bias"] = True
