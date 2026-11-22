@@ -1,0 +1,47 @@
+# ArF 193 nm water-immersion scanner, annular illumination.
+optical:
+  wavelength_nm: 193.0
+  NA: 1.35
+  sigma_inner: 0.6
+  sigma_outer: 0.9
+  immersion_index: 1.44
+  polarization: false
+  n_source_radial: 4
+  n_source_angular: 12
+  defocus_model: exact
+
+resist:
+  threshold: 0.300          # overwritten by results/calibration.json in the pipeline
+  contrast_n: 12.0
+  dose_nominal: 1.0
+  acid_diffusion_sigma_nm: 4.0
+  dill_A: null
+  dill_B: null
+  dill_C: null
+
+process:
+  target_cd_nm: null        # per-pattern target lives in litho/patterns.py
+  cd_tolerance_pct: 10.0
+  el_target_pct: 5.0
+  dof_target_nm: 100.0
+  dose_3sigma_pct: 4.5
+  focus_3sigma_nm: 75.0
+  mask_cd_3sigma_nm: 3.0
+  threshold_3sigma_pct: 6.0
+  topography_nm: 15.0
+  tilt_nm_per_mm: 3.0
+  field_mm: 1.0
+
+optim:
+  corner_dose_offsets_pct: [-6.0, 0.0, 6.0]
+  corner_focus_offsets_nm: [-60.0, 0.0, 60.0]
+  lambda_cd_var: 0.25
+  lambda_window_area: 0.002
+  cd_tol_pct: 10.0
+  softness_nm: 0.6
+  lr: 0.05
+  iterations: 160
+  window_dose_halfwidth_pct: 12.0
+  window_focus_halfwidth_nm: 120.0
+  window_grid: 9
+  seed: 2026

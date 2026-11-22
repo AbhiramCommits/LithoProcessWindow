@@ -1,0 +1,47 @@
+# EUV-like 13.5 nm scanner (scalar approximation; no vector/mask-3D effects).
+optical:
+  wavelength_nm: 13.5
+  NA: 0.33
+  sigma_inner: 0.30
+  sigma_outer: 0.90
+  immersion_index: 1.0
+  polarization: false
+  n_source_radial: 3
+  n_source_angular: 12
+  defocus_model: exact
+
+resist:
+  threshold: 0.300
+  contrast_n: 10.0
+  dose_nominal: 1.0
+  acid_diffusion_sigma_nm: 2.0
+  dill_A: null
+  dill_B: null
+  dill_C: null
+
+process:
+  target_cd_nm: null
+  cd_tolerance_pct: 10.0
+  el_target_pct: 5.0
+  dof_target_nm: 100.0
+  dose_3sigma_pct: 4.5
+  focus_3sigma_nm: 40.0
+  mask_cd_3sigma_nm: 2.0
+  threshold_3sigma_pct: 6.0
+  topography_nm: 10.0
+  tilt_nm_per_mm: 2.0
+  field_mm: 1.0
+
+optim:
+  corner_dose_offsets_pct: [-6.0, 0.0, 6.0]
+  corner_focus_offsets_nm: [-40.0, 0.0, 40.0]
+  lambda_cd_var: 0.25
+  lambda_window_area: 0.002
+  cd_tol_pct: 10.0
+  softness_nm: 0.6
+  lr: 0.05
+  iterations: 160
+  window_dose_halfwidth_pct: 12.0
+  window_focus_halfwidth_nm: 80.0
+  window_grid: 9
+  seed: 2026

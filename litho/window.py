@@ -1,0 +1,640 @@
+"""Focus-exposure matrix (FEM) and process-window extraction."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Iterable, Sequence
+
+import numpy as np
+from scipy.optimize import minimize
+
+from .config import OpticalConfig, ResistConfig
+from .imaging import abbe_image
+from .masks import Mask, _as_mask, with_bias
+from .metrology import measure_cd, nilS
+from .resist import develop
+
+
+def _jsonable(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {str(k): _jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_jsonable(v) for v in obj]
+    if isinstance(obj, np.generic):
+        return obj.item()
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    if obj is None or isinstance(obj, (str, int, float, bool)):
+        return obj
+    return str(obj)
+
+
+@dataclass
+class FEM:
+    doses: np.ndarray
+    focus: np.ndarray
+    cd: np.ndarray
+    nils: np.ndarray
+    status: np.ndarray
+    meta: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.doses = np.asarray(self.doses, dtype=float)
+        self.focus = np.asarray(self.focus, dtype=float)
+        self.cd = np.asarray(self.cd, dtype=float)
+        self.nils = np.asarray(self.nils, dtype=float)
+        self.status = np.asarray(self.status).astype(str)
+        if self.cd.shape != (self.doses.size, self.focus.size):
+            raise ValueError("CD grid shape must be (n_doses, n_focus)")
+
+    def save(self, path: str | Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        mask = self.meta.get("_mask")
+        payload = {
+            "doses": self.doses,
+            "focus": self.focus,
+            "cd": self.cd,
+            "nils": self.nils,
+            "status": self.status,
+            "meta_json": np.asarray(json.dumps(_jsonable(self.meta), sort_keys=True)),
+        }
+        if isinstance(mask, Mask):
+            payload["mask_transmission"] = mask.transmission
+            payload["mask_meta_json"] = np.asarray(
+                json.dumps(_jsonable(mask.meta), sort_keys=True)
+            )
+        np.savez_compressed(path, **payload)
+
+    @classmethod
+    def load(cls, path: str | Path) -> "FEM":
+        with np.load(path, allow_pickle=False) as z:
+            meta = json.loads(str(z["meta_json"]))
+            if "mask_transmission" in z:
+                meta["_mask"] = Mask(
+                    np.asarray(z["mask_transmission"]),
+                    json.loads(str(z["mask_meta_json"])),
+                )
+            return cls(
+                doses=np.asarray(z["doses"]),
+                focus=np.asarray(z["focus"]),
+                cd=np.asarray(z["cd"]),
+                nils=np.asarray(z["nils"]),
+                status=np.asarray(z["status"]),
+                meta=meta,
+            )
+
+    @property
+    def target_cd_nm(self) -> float | None:
+        v = self.meta.get("target_cd_nm")
+        return None if v is None else float(v)
+
+    def at(self, i: int, j: int) -> Dict[str, Any]:
+        return {
+            "dose": float(self.doses[i]),
+            "focus_nm": float(self.focus[j]),
+            "cd_nm": float(self.cd[i, j]),
+            "nils": float(self.nils[i, j]),
+            "status": str(self.status[i, j]),
+        }
+
+
+def _focus_job(args: tuple) -> tuple[int, np.ndarray, np.ndarray, np.ndarray]:
+    idx, mask, optical_cfg, resist_cfg, doses, z, model = args
+    m = _as_mask(mask)
+    grid = float(m.meta.get("grid_nm", 1.0))
+    ft = str(m.meta.get("feature_type", "line_space"))
+    pitch = m.meta.get("pitch_nm")
+    periodic = bool(m.meta.get("periodic", False))
+    intensity = abbe_image(m, optical_cfg, z)
+    cd = np.full(len(doses), np.nan)
+    nils = np.full(len(doses), np.nan)
+    status = np.empty(len(doses), dtype="<U24")
+    for i, d in enumerate(doses):
+        if model == "threshold":
+            from .resist import threshold_cd
+
+            res = threshold_cd(
+                intensity, d, resist_cfg, grid, ft, pitch_nm=pitch, periodic=periodic
+            )
+        else:
+            profile = develop(intensity, d, resist_cfg, grid, periodic)
+            res = measure_cd(profile, grid_nm=grid, feature_type=ft, pitch_nm=pitch)
+        cd[i] = res.cd_nm
+        status[i] = res.status
+        if np.isfinite(res.cd_nm):
+            nils[i] = nilS(intensity, grid, res.cd_nm, ft)
+    return idx, cd, nils, status
+
+
+def focus_exposure_matrix(
+    mask: Mask | Dict[str, Any] | np.ndarray,
+    optical_cfg: OpticalConfig,
+    resist_cfg: ResistConfig,
+    doses: Sequence[float],
+    defocus_values: Sequence[float],
+    *,
+    n_jobs: int = 1,
+    model: str = "develop",
+    meta: Dict[str, Any] | None = None,
+) -> FEM:
+    """Build a dose x focus CD/NILS matrix.
+
+    Aerial images are computed once per focus value; the dose sweep is then
+    pure resist/measurement work.  ``n_jobs > 1`` distributes focus values
+    over processes.
+    """
+    m = _as_mask(mask)
+    doses = np.asarray(doses, dtype=float)
+    focus = np.asarray(defocus_values, dtype=float)
+    order = np.argsort(focus)
+    if not np.array_equal(order, np.arange(focus.size)):
+        focus = focus[order]
+        reorder = True
+    else:
+        reorder = False
+    t0 = time.perf_counter()
+    results = [None] * focus.size
+    if n_jobs != 1:
+        import concurrent.futures
+        import os
+
+        max_workers = os.cpu_count() if n_jobs < 0 else int(n_jobs)
+        with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as ex:
+            futs = [
+                ex.submit(
+                    _focus_job,
+                    (j, m, optical_cfg, resist_cfg, doses, float(z), model),
+                )
+                for j, z in enumerate(focus)
+            ]
+            for fut in futs:
+                idx, cd, nils, status = fut.result()
+                results[idx] = (cd, nils, status)
+    else:
+        for j, z in enumerate(focus):
+            idx, cd, nils, status = _focus_job(
+                (j, m, optical_cfg, resist_cfg, doses, float(z), model)
+            )
+            results[idx] = (cd, nils, status)
+
+    cd_grid = np.array([r[0] for r in results], dtype=float).T
+    nils_grid = np.array([r[1] for r in results], dtype=float).T
+    status_grid = np.array([r[2] for r in results]).T
+    runtime = time.perf_counter() - t0
+    if reorder:
+        # results were computed for sorted focus, so the stack is already sorted
+        pass
+    full_meta: Dict[str, Any] = dict(meta or {})
+    full_meta.update(
+        {
+            "target_cd_nm": full_meta.get(
+                "target_cd_nm", m.meta.get("target_cd_nm", m.meta.get("cd_nm"))
+            ),
+            "cd_tolerance_pct": full_meta.get("cd_tolerance_pct", 10.0),
+            "nominal_dose": full_meta.get("nominal_dose", 1.0),
+            "nominal_focus_nm": full_meta.get("nominal_focus_nm", 0.0),
+            "grid_nm": float(m.meta.get("grid_nm", 1.0)),
+            "pitch_nm": m.meta.get("pitch_nm"),
+            "feature_type": m.meta.get("feature_type"),
+            "optical": optical_cfg.to_dict(),
+            "resist": resist_cfg.to_dict(),
+            "mask_meta": m.meta,
+            "model": model,
+            "n_doses": int(doses.size),
+            "n_focus": int(focus.size),
+            "runtime_s": float(runtime),
+            "fem_samples": int(doses.size * focus.size),
+            "n_jobs": int(n_jobs),
+            "_mask": m,
+        }
+    )
+    return FEM(doses=doses, focus=focus, cd=cd_grid, nils=nils_grid,
+               status=status_grid, meta=full_meta)
+
+
+def bossung_curves(fem: FEM, degree: int = 4) -> Dict[str, Any]:
+    """CD-vs-focus curves and per-dose polynomial fits."""
+    nd, nf = fem.cd.shape
+    coeffs = np.full((nd, degree + 1), np.nan)
+    r2 = np.full(nd, np.nan)
+    curvature = np.full(nd, np.nan)
+    for i in range(nd):
+        y = fem.cd[i]
+        ok = np.isfinite(y)
+        if ok.sum() >= 2:
+            deg = min(degree, int(ok.sum()) - 1)
+            c = np.polyfit(fem.focus[ok], y[ok], deg)
+            coeffs[i, degree - deg:] = c
+            pred = np.polyval(c, fem.focus[ok])
+            ss_res = np.sum((y[ok] - pred) ** 2)
+            ss_tot = np.sum((y[ok] - np.mean(y[ok])) ** 2)
+            r2[i] = 1 - ss_res / ss_tot if ss_tot > 0 else np.nan
+            z0 = 0.0
+            # second derivative at best focus (0 nm) of the fitted polynomial
+            d2 = 0.0
+            for k, cc in enumerate(c):
+                power = deg - k
+                if power >= 2:
+                    d2 += cc * power * (power - 1) * z0 ** (power - 2)
+            curvature[i] = d2
+    return {
+        "focus": fem.focus,
+        "doses": fem.doses,
+        "cd": fem.cd,
+        "coeffs": coeffs,
+        "degree": degree,
+        "r2": r2,
+        "curvature_at_best_focus_nm_per_nm2": curvature,
+    }
+
+
+def spec_mask(
+    fem: FEM,
+    target_cd: float | None = None,
+    cd_tolerance_pct: float | None = None,
+) -> np.ndarray:
+    target = target_cd if target_cd is not None else fem.target_cd_nm
+    tol = (
+        cd_tolerance_pct
+        if cd_tolerance_pct is not None
+        else fem.meta.get("cd_tolerance_pct", 10.0)
+    )
+    if target is None:
+        raise ValueError("target CD is required")
+    tol_nm = abs(float(target) * float(tol) / 100.0)
+    return (
+        np.isfinite(fem.cd)
+        & (np.abs(fem.cd - float(target)) <= tol_nm)
+        & (fem.status == "ok")
+    )
+
+
+def _rectangles(spec: np.ndarray, doses: np.ndarray, focus: np.ndarray):
+    """Yield every maximal-in-focus rectangle for each dose interval."""
+    nd, nf = spec.shape
+    for i1 in range(nd):
+        row_ok = spec[i1].copy()
+        for i2 in range(i1, nd):
+            if i2 > i1:
+                row_ok &= spec[i2]
+            if not np.any(row_ok):
+                continue
+            padded = np.concatenate(([False], row_ok, [False]))
+            edges = np.flatnonzero(np.diff(padded.astype(np.int8)))
+            for a, b in zip(edges[0::2], edges[1::2]):
+                j1, j2 = int(a), int(b) - 1
+                d_lo, d_hi = float(doses[i1]), float(doses[i2])
+                d_center = 0.5 * (d_lo + d_hi)
+                el = 100.0 * (d_hi - d_lo) / d_center if d_center > 0 else 0.0
+                f_lo, f_hi = float(focus[j1]), float(focus[j2])
+                dof = abs(f_hi - f_lo)
+                yield {
+                    "i1": i1,
+                    "i2": i2,
+                    "j1": j1,
+                    "j2": j2,
+                    "dose_range": (d_lo, d_hi),
+                    "center_dose": d_center,
+                    "el_pct": el,
+                    "focus_range": (min(f_lo, f_hi), max(f_lo, f_hi)),
+                    "center_focus_nm": 0.5 * (f_lo + f_hi),
+                    "dof_nm": dof,
+                    "area": el * dof,
+                }
+
+
+def max_rectangle(
+    spec: np.ndarray,
+    doses: Sequence[float],
+    focus: Sequence[float],
+) -> Dict[str, Any]:
+    """Largest area axis-aligned in-spec rectangle.
+
+    Exhaustive over all dose intervals and all contiguous focus runs
+    (equivalent to the largest-rectangle-in-histogram construction), so the
+    result is exact on the sampled grid.  Returns ``dof_nm``, ``el_pct``,
+    ``center_dose``, ``center_focus_nm`` and the physical ``area``
+    (%-dose x nm).
+    """
+    spec = np.asarray(spec, dtype=bool)
+    doses = np.asarray(doses, dtype=float)
+    focus = np.asarray(focus, dtype=float)
+    best = None
+    for r in _rectangles(spec, doses, focus):
+        key = (r["area"], r["el_pct"], r["dof_nm"])
+        if best is None or key > (best["area"], best["el_pct"], best["dof_nm"]):
+            best = r
+    if best is None:
+        return {
+            "dof_nm": float("nan"),
+            "el_pct": float("nan"),
+            "center_dose": float("nan"),
+            "center_focus_nm": float("nan"),
+            "area": 0.0,
+            "status": "no_in_spec_region",
+        }
+    best = dict(best)
+    best["status"] = "ok"
+    return best
+
+
+def max_ellipse(
+    spec: np.ndarray,
+    doses: Sequence[float],
+    focus: Sequence[float],
+    *,
+    seed: int = 2026,
+) -> Dict[str, Any]:
+    """Largest in-spec axis-aligned ellipse, by SLSQP from multiple starts.
+
+    The ellipse is parameterised as
+
+        ((d - c_d)/(c_d * a_pct/100))^2 + ((f - c_f)/a_f)^2 <= 1
+
+    where ``a_pct`` is the semi-axis in percent of the centre dose and ``a_f``
+    is the semi-axis in nm.  Reported ``el_pct`` and ``dof_nm`` are full
+    widths, and ``area`` is ``pi * a_pct/100 * c_d * a_f``.
+    """
+    spec = np.asarray(spec, dtype=bool)
+    doses = np.asarray(doses, dtype=float)
+    focus = np.asarray(focus, dtype=float)
+    if not np.any(spec):
+        return {
+            "dof_nm": float("nan"),
+            "el_pct": float("nan"),
+            "center_dose": float("nan"),
+            "center_focus_nm": float("nan"),
+            "area": 0.0,
+            "status": "no_in_spec_region",
+        }
+    dd, ff = np.meshgrid(doses, focus, indexing="ij")
+    pts = np.column_stack([dd.ravel(), ff.ravel()])
+    bad = ~spec.ravel()
+    out_pts = pts[bad]
+    good_pts = pts[~bad]
+
+    rect = max_rectangle(spec, doses, focus)
+    starts = []
+    if np.isfinite(rect["center_dose"]):
+        starts.append(
+            [
+                rect["center_dose"],
+                rect["center_focus_nm"],
+                max(rect["el_pct"] * 0.5, 0.5),
+                max(rect["dof_nm"] * 0.5, 1.0),
+            ]
+        )
+    # A few in-spec points closest to the spec centroid.
+    gc = good_pts.mean(axis=0)
+    idx = np.argsort(np.sum((good_pts - gc) ** 2, axis=1))[: min(6, len(good_pts))]
+    for p in good_pts[idx]:
+        starts.append([p[0], p[1], 2.0, 10.0])
+
+    d_min, d_max = float(np.min(doses)), float(np.max(doses))
+    f_min, f_max = float(np.min(focus)), float(np.max(focus))
+    bounds = [
+        (d_min, d_max),
+        (f_min, f_max),
+        (0.05, 40.0),
+        (0.5, max(1.0, 0.75 * (f_max - f_min))),
+    ]
+
+    def unpack(p):
+        cd, cf, a_pct, a_f = p
+        a_d = max(cd, 1e-9) * a_pct / 100.0
+        return cd, cf, a_d, a_f
+
+    def objective(p):
+        cd, cf, a_pct, a_f = p
+        if a_pct <= 0 or a_f <= 0 or cd <= 0:
+            return 1e12
+        return -(np.pi * (cd * a_pct / 100.0) * a_f)
+
+    def ineq_factory(dp, fp):
+        def f(p):
+            cd, cf, a_pct, a_f = p
+            a_d = max(cd * a_pct / 100.0, 1e-9)
+            return (
+                ((dp - cd) / a_d) ** 2 + ((fp - cf) / max(a_f, 1e-9)) ** 2 - 1.0
+            )
+
+        return f
+
+    cons = [{"type": "ineq", "fun": ineq_factory(dp, fp)} for dp, fp in out_pts]
+    best = None
+    for s in starts:
+        s = np.clip(s, [b[0] for b in bounds], [b[1] for b in bounds])
+        try:
+            res = minimize(
+                objective,
+                np.asarray(s, dtype=float),
+                method="SLSQP",
+                bounds=bounds,
+                constraints=cons,
+                options={"maxiter": 400, "ftol": 1e-9, "disp": False},
+            )
+        except Exception:
+            continue
+        if not res.success or not np.all(np.isfinite(res.x)):
+            continue
+        cd, cf, a_pct, a_f = res.x
+        if a_pct <= 0 or a_f <= 0:
+            continue
+        area = float(np.pi * (cd * a_pct / 100.0) * a_f)
+        if best is None or area > best["area"]:
+            best = {
+                "center_dose": float(cd),
+                "center_focus_nm": float(cf),
+                "el_pct": float(2.0 * a_pct),
+                "dof_nm": float(2.0 * a_f),
+                "area": area,
+                "status": "ok",
+                "semi_axis_dose_pct_of_center": float(a_pct),
+                "semi_axis_focus_nm": float(a_f),
+                "optimizer": "SLSQP",
+            }
+    if best is None:
+        return {
+            "dof_nm": float("nan"),
+            "el_pct": float("nan"),
+            "center_dose": float("nan"),
+            "center_focus_nm": float("nan"),
+            "area": 0.0,
+            "status": "optimization_failed",
+        }
+    return best
+
+
+def el_dof_curve(
+    spec: np.ndarray,
+    doses: Sequence[float],
+    focus: Sequence[float],
+    el_values: Iterable[float] = range(1, 16),
+) -> Dict[str, np.ndarray]:
+    """Canonical EL-DOF trade-off: max DOF for each exposure latitude."""
+    spec = np.asarray(spec, dtype=bool)
+    doses = np.asarray(doses, dtype=float)
+    focus = np.asarray(focus, dtype=float)
+    els = np.asarray(list(el_values), dtype=float)
+    best_dof = np.full(els.size, np.nan)
+    best_center = np.full(els.size, np.nan)
+    for r in _rectangles(spec, doses, focus):
+        for k, e in enumerate(els):
+            if r["el_pct"] + 1e-12 >= e and (
+                not np.isfinite(best_dof[k]) or r["dof_nm"] > best_dof[k]
+            ):
+                best_dof[k] = r["dof_nm"]
+                best_center[k] = r["center_focus_nm"]
+    return {"el_pct": els, "dof_nm": best_dof, "center_focus_nm": best_center}
+
+
+def max_dof_at_el(
+    spec: np.ndarray, doses: Sequence[float], focus: Sequence[float], el_pct: float
+) -> float:
+    curve = el_dof_curve(spec, doses, focus, [el_pct])
+    return float(curve["dof_nm"][0])
+
+
+def max_el_at_dof(
+    spec: np.ndarray, doses: Sequence[float], focus: Sequence[float], dof_nm: float
+) -> float:
+    """Largest exposure latitude with a usable DOF of at least ``dof_nm``."""
+    best = float("nan")
+    for r in _rectangles(spec, doses, focus):
+        if r["dof_nm"] + 1e-12 >= dof_nm and (
+            not np.isfinite(best) or r["el_pct"] > best
+        ):
+            best = r["el_pct"]
+    return float(best)
+
+
+def mee_window(
+    mask: Mask | Dict[str, Any] | np.ndarray,
+    optical_cfg: OpticalConfig,
+    resist_cfg: ResistConfig,
+    target_cd_nm: float | None = None,
+    *,
+    center_dose: float = 1.0,
+    center_focus_nm: float = 0.0,
+    delta_nm: float = 1.0,
+    model: str = "develop",
+) -> Dict[str, Any]:
+    """Mask-error-enhancement factor dCD_wafer/dCD_mask at the window centre."""
+    m = _as_mask(mask)
+    if target_cd_nm is None:
+        target_cd_nm = m.meta.get("target_cd_nm", m.meta.get("cd_nm"))
+    cd_values = []
+    for b in (-delta_nm, delta_nm):
+        mb = with_bias(m, b)
+        r = _simulate_cd(mb, optical_cfg, resist_cfg, center_dose,
+                         center_focus_nm, model)
+        cd_values.append(r)
+    if not all(np.isfinite(cd_values)):
+        return {
+            "meef": float("nan"),
+            "cd_bias_minus_nm": cd_values[0],
+            "cd_bias_plus_nm": cd_values[1],
+            "delta_mask_nm": float(delta_nm),
+            "status": "measurement_failed",
+        }
+    meef = (cd_values[1] - cd_values[0]) / (2.0 * delta_nm)
+    return {
+        "meef": float(meef),
+        "cd_bias_minus_nm": float(cd_values[0]),
+        "cd_bias_plus_nm": float(cd_values[1]),
+        "delta_mask_nm": float(delta_nm),
+        "status": "ok",
+    }
+
+
+def _simulate_cd(
+    mask: Mask,
+    optical_cfg: OpticalConfig,
+    resist_cfg: ResistConfig,
+    dose: float,
+    focus_nm: float,
+    model: str = "develop",
+) -> float:
+    from .resist import threshold_cd
+
+    m = _as_mask(mask)
+    grid = float(m.meta.get("grid_nm", 1.0))
+    ft = str(m.meta.get("feature_type", "line_space"))
+    pitch = m.meta.get("pitch_nm")
+    periodic = bool(m.meta.get("periodic", False))
+    intensity = abbe_image(m, optical_cfg, focus_nm)
+    if model == "threshold":
+        return threshold_cd(
+            intensity, dose, resist_cfg, grid, ft, pitch_nm=pitch, periodic=periodic
+        ).cd_nm
+    profile = develop(intensity, dose, resist_cfg, grid, periodic)
+    return measure_cd(profile, grid_nm=grid, feature_type=ft, pitch_nm=pitch).cd_nm
+
+
+def window_summary(
+    fem: FEM,
+    *,
+    target_cd_nm: float | None = None,
+    cd_tolerance_pct: float | None = None,
+    el_target: float = 5.0,
+    dof_target: float = 100.0,
+    compute_ellipse: bool = True,
+) -> Dict[str, Any]:
+    """Convenience bundle: spec mask, rectangle, ellipse, EL-DOF and MEEF."""
+    target = target_cd_nm if target_cd_nm is not None else fem.target_cd_nm
+    tol = (
+        cd_tolerance_pct
+        if cd_tolerance_pct is not None
+        else fem.meta.get("cd_tolerance_pct", 10.0)
+    )
+    spec = spec_mask(fem, target, tol)
+    rect = max_rectangle(spec, fem.doses, fem.focus)
+    ellipse = (
+        max_ellipse(spec, fem.doses, fem.focus)
+        if compute_ellipse
+        else {"area": float("nan"), "status": "not_computed"}
+    )
+    curve = el_dof_curve(spec, fem.doses, fem.focus)
+    dof5 = max_dof_at_el(spec, fem.doses, fem.focus, el_target)
+    el100 = max_el_at_dof(spec, fem.doses, fem.focus, dof_target)
+    mask = fem.meta.get("_mask")
+    meef = {"meef": float("nan"), "status": "no_mask"}
+    nils_center = float("nan")
+    if mask is not None and target is not None:
+        optical = OpticalConfig.from_dict(fem.meta["optical"])
+        resist = ResistConfig.from_dict(fem.meta["resist"])
+        meef = mee_window(
+            mask,
+            optical,
+            resist,
+            target,
+            center_dose=rect.get("center_dose", 1.0)
+            if np.isfinite(rect.get("center_dose", np.nan))
+            else 1.0,
+            center_focus_nm=rect.get("center_focus_nm", 0.0)
+            if np.isfinite(rect.get("center_focus_nm", np.nan))
+            else 0.0,
+            model=fem.meta.get("model", "develop"),
+        )
+        i = int(np.argmin(np.abs(fem.doses - fem.meta.get("nominal_dose", 1.0))))
+        j = int(np.argmin(np.abs(fem.focus - fem.meta.get("nominal_focus_nm", 0.0))))
+        nils_center = float(fem.nils[i, j])
+    return {
+        "spec_mask": spec,
+        "spec_fraction": float(np.mean(spec)),
+        "rectangle": rect,
+        "ellipse": ellipse,
+        "el_dof": curve,
+        "dof_at_el_target_nm": dof5,
+        "el_at_dof_target_pct": el100,
+        "meef": meef,
+        "nils_at_nominal": nils_center,
+        "target_cd_nm": target,
+        "cd_tolerance_pct": tol,
+        "el_target_pct": el_target,
+        "dof_target_nm": dof_target,
+    }
