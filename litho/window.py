@@ -357,7 +357,9 @@ def max_ellipse(
 
     where ``a_pct`` is the semi-axis in percent of the centre dose and ``a_f``
     is the semi-axis in nm.  Reported ``el_pct`` and ``dof_nm`` are full
-    widths, and ``area`` is ``pi * a_pct/100 * c_d * a_f``.
+    widths, and ``area`` is ``pi * a_pct * a_f`` in (%-dose x nm).  The fit is
+    made against the sampled spec contour plus a half-cell guard band and is
+    refined with Nelder-Mead from a grid of in-spec centres and aspect ratios.
     """
     spec = np.asarray(spec, dtype=bool)
     doses = np.asarray(doses, dtype=float)
@@ -376,88 +378,67 @@ def max_ellipse(
     bad = ~spec.ravel()
     out_pts = pts[bad]
     good_pts = pts[~bad]
-
-    rect = max_rectangle(spec, doses, focus)
-    starts = []
-    if np.isfinite(rect["center_dose"]):
-        starts.append(
-            [
-                rect["center_dose"],
-                rect["center_focus_nm"],
-                max(rect["el_pct"] * 0.5, 0.5),
-                max(rect["dof_nm"] * 0.5, 1.0),
-            ]
-        )
-    # A few in-spec points closest to the spec centroid.
-    gc = good_pts.mean(axis=0)
-    idx = np.argsort(np.sum((good_pts - gc) ** 2, axis=1))[: min(6, len(good_pts))]
-    for p in good_pts[idx]:
-        starts.append([p[0], p[1], 2.0, 10.0])
+    # Guard band: an out-of-spec sample represents its whole cell.  Excluding
+    # the four cell corners (half a grid step away) keeps the fitted ellipse
+    # from exploiting the gap between samples, matching the conservative
+    # rectangle convention.
+    if out_pts.size:
+        hd = 0.5 * float(np.median(np.diff(doses))) if doses.size > 1 else 0.0
+        hf = 0.5 * float(np.median(np.diff(focus))) if focus.size > 1 else 0.0
+        guarded = []
+        for sgn_d, sgn_f in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            guarded.append(out_pts + np.array([sgn_d * hd, sgn_f * hf]))
+        out_pts = np.vstack([out_pts] + guarded)
 
     d_min, d_max = float(np.min(doses)), float(np.max(doses))
     f_min, f_max = float(np.min(focus)), float(np.max(focus))
-    bounds = [
-        (d_min, d_max),
-        (f_min, f_max),
-        (0.05, 40.0),
-        (0.5, max(1.0, 0.75 * (f_max - f_min))),
-    ]
+    hd = float(np.median(np.diff(doses))) if doses.size > 1 else 0.02
+    hf = float(np.median(np.diff(focus))) if focus.size > 1 else 1.0
 
-    def unpack(p):
-        cd, cf, a_pct, a_f = p
-        a_d = max(cd, 1e-9) * a_pct / 100.0
-        return cd, cf, a_d, a_f
+    def scale_for(cd: float, cf: float, r: float) -> float:
+        """Max focus semi-axis for an ellipse of aspect ratio r (%/nm)."""
+        if cd <= 0 or r <= 0:
+            return 0.0
+        xp = 100.0 * (out_pts[:, 0] - cd) / cd
+        dy = out_pts[:, 1] - cf
+        q = np.sqrt((xp / r) ** 2 + dy**2)
+        s = float(np.min(q))
+        s = min(s, cf - f_min, f_max - cf)
+        s = min(s, 100.0 * (cd - d_min) / (cd * r),
+                100.0 * (d_max - cd) / (cd * r))
+        return max(s, 0.0)
 
-    def objective(p):
-        cd, cf, a_pct, a_f = p
-        if a_pct <= 0 or a_f <= 0 or cd <= 0:
-            return 1e12
-        return -(np.pi * (cd * a_pct / 100.0) * a_f)
+    def center_in_spec(cd: float, cf: float) -> bool:
+        i = int(np.argmin(np.abs(doses - cd)))
+        j = int(np.argmin(np.abs(focus - cf)))
+        return bool(spec[i, j])
 
-    def ineq_factory(dp, fp):
-        def f(p):
-            cd, cf, a_pct, a_f = p
-            a_d = max(cd * a_pct / 100.0, 1e-9)
-            return (
-                ((dp - cd) / a_d) ** 2 + ((fp - cf) / max(a_f, 1e-9)) ** 2 - 1.0
-            )
-
-        return f
-
-    cons = [{"type": "ineq", "fun": ineq_factory(dp, fp)} for dp, fp in out_pts]
-    best = None
-    for s in starts:
-        s = np.clip(s, [b[0] for b in bounds], [b[1] for b in bounds])
-        try:
-            res = minimize(
-                objective,
-                np.asarray(s, dtype=float),
-                method="SLSQP",
-                bounds=bounds,
-                constraints=cons,
-                options={"maxiter": 400, "ftol": 1e-9, "disp": False},
-            )
-        except Exception:
+    # Coarse grid over in-spec centres and aspect ratios.
+    r_grid = np.geomspace(5e-4, 0.2, 25)
+    centers = good_pts
+    if centers.shape[0] > 160:
+        step = max(1, centers.shape[0] // 160)
+        centers = centers[::step]
+    rect = max_rectangle(spec, doses, focus)
+    if np.isfinite(rect["center_dose"]):
+        centers = np.vstack([[rect["center_dose"], rect["center_focus_nm"]], centers])
+    candidates = []
+    for cd, cf in centers:
+        if cd <= 0 or not center_in_spec(cd, cf):
             continue
-        if not res.success or not np.all(np.isfinite(res.x)):
-            continue
-        cd, cf, a_pct, a_f = res.x
-        if a_pct <= 0 or a_f <= 0:
-            continue
-        area = float(np.pi * (cd * a_pct / 100.0) * a_f)
-        if best is None or area > best["area"]:
-            best = {
-                "center_dose": float(cd),
-                "center_focus_nm": float(cf),
-                "el_pct": float(2.0 * a_pct),
-                "dof_nm": float(2.0 * a_f),
-                "area": area,
-                "status": "ok",
-                "semi_axis_dose_pct_of_center": float(a_pct),
-                "semi_axis_focus_nm": float(a_f),
-                "optimizer": "SLSQP",
-            }
-    if best is None:
+        xp = 100.0 * (out_pts[:, 0] - cd) / cd
+        dy = out_pts[:, 1] - cf
+        q = np.sqrt((xp[None, :] / r_grid[:, None]) ** 2 + dy[None, :] ** 2)
+        s = q.min(axis=1)
+        s = np.minimum(s, cf - f_min)
+        s = np.minimum(s, f_max - cf)
+        s = np.minimum(s, 100.0 * (cd - d_min) / (cd * r_grid))
+        s = np.minimum(s, 100.0 * (d_max - cd) / (cd * r_grid))
+        area = np.pi * r_grid * np.maximum(s, 0.0) ** 2
+        k = int(np.argmax(area))
+        if area[k] > 0:
+            candidates.append((float(area[k]), float(cd), float(cf), float(r_grid[k])))
+    if not candidates:
         return {
             "dof_nm": float("nan"),
             "el_pct": float("nan"),
@@ -465,6 +446,87 @@ def max_ellipse(
             "center_focus_nm": float("nan"),
             "area": 0.0,
             "status": "optimization_failed",
+        }
+    candidates.sort(reverse=True)
+
+    def objective(p):
+        cd, cf, logr = p
+        if cd <= 0 or not center_in_spec(cd, cf):
+            return 1e9
+        r = 10.0**logr
+        s = scale_for(cd, cf, r)
+        return -np.pi * r * s * s
+
+    bounds = [
+        (d_min, d_max),
+        (f_min, f_max),
+        (np.log10(5e-4), np.log10(0.2)),
+    ]
+    best = None
+    for area0, cd0, cf0, r0 in candidates[:3]:
+        x0 = np.array([cd0, cf0, np.log10(r0)])
+        simplex = np.vstack([
+            x0,
+            x0 + [0.5 * hd, 0.0, 0.0],
+            x0 + [0.0, 0.5 * hf, 0.0],
+            x0 + [0.0, 0.0, 0.07],
+        ])
+        try:
+            res = minimize(
+                objective,
+                x0,
+                method="Nelder-Mead",
+                bounds=bounds,
+                options={
+                    "maxiter": 500,
+                    "xatol": 1e-5,
+                    "fatol": 1e-6,
+                    "initial_simplex": simplex,
+                },
+            )
+            p = res.x
+        except Exception:
+            p = x0
+        cd, cf, logr = p
+        if not (np.isfinite(cd) and np.isfinite(cf) and np.isfinite(logr)):
+            continue
+        if not center_in_spec(cd, cf):
+            continue
+        r = 10.0**logr
+        s = scale_for(cd, cf, r)
+        a_pct = r * s
+        area = float(np.pi * a_pct * s)
+        if best is None or area > best["area"]:
+            best = {
+                "center_dose": float(cd),
+                "center_focus_nm": float(cf),
+                "el_pct": float(2.0 * a_pct),
+                "dof_nm": float(2.0 * s),
+                "area": area,
+                "status": "ok",
+                "semi_axis_dose_pct_of_center": float(a_pct),
+                "semi_axis_focus_nm": float(s),
+                "aspect_pct_per_nm": float(r),
+                "optimizer": "grid + Nelder-Mead",
+                "n_grid_candidates": len(candidates),
+            }
+    if best is None:
+        # Fall back to the best coarse-grid candidate.
+        area0, cd0, cf0, r0 = candidates[0]
+        s = scale_for(cd0, cf0, r0)
+        a_pct = r0 * s
+        best = {
+            "center_dose": float(cd0),
+            "center_focus_nm": float(cf0),
+            "el_pct": float(2.0 * a_pct),
+            "dof_nm": float(2.0 * s),
+            "area": float(np.pi * a_pct * s),
+            "status": "ok",
+            "semi_axis_dose_pct_of_center": float(a_pct),
+            "semi_axis_focus_nm": float(s),
+            "aspect_pct_per_nm": float(r0),
+            "optimizer": "coarse grid",
+            "n_grid_candidates": len(candidates),
         }
     return best
 

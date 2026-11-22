@@ -1,0 +1,199 @@
+"""Reusable experiment helpers: calibration lookup, FEM construction, reports."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+from typing import Any, Dict, Iterable, Sequence
+
+import numpy as np
+
+from .calibrate import calibrate_threshold
+from .config import LithoConfig, ProcessConfig, ResistConfig
+from .patterns import get_pattern
+from .utils import jsonable, read_json
+from .window import FEM, focus_exposure_matrix, window_summary
+
+
+def resolve_threshold(
+    pattern_name: str,
+    config: LithoConfig,
+    calibration_path: str | Path = "results/calibration.json",
+    *,
+    allow_calibrate: bool = True,
+) -> tuple[float, str]:
+    """Return (threshold, source) from a calibration file or fresh calibration."""
+    path = Path(calibration_path)
+    if path.exists():
+        data = read_json(path)
+        entry = data.get("patterns", {}).get(pattern_name)
+        if entry and entry.get("threshold") is not None:
+            return float(entry["threshold"]), f"calibration:{path}"
+    if not allow_calibrate:
+        return float(config.resist.threshold), "config (uncalibrated)"
+    spec = get_pattern(pattern_name)
+    mask = spec.build()
+    cal = calibrate_threshold(
+        mask, config.optical, config.resist, spec.target_cd_nm,
+        dose=config.resist.dose_nominal, focus_nm=0.0,
+    )
+    return float(cal["threshold"]), "on-the-fly calibration"
+
+
+def resist_for(pattern_name: str, config: LithoConfig,
+               calibration_path: str | Path = "results/calibration.json") -> tuple[ResistConfig, str, float]:
+    threshold, source = resolve_threshold(pattern_name, config, calibration_path)
+    resist = ResistConfig.from_dict(config.resist.to_dict())
+    resist.threshold = threshold
+    return resist, source, threshold
+
+
+FEM_FILENAMES = {
+    "dense_45nm": "fem_dense45.npz",
+    "semi_isolated_50nm": "fem_semi_isolated_50nm.npz",
+    "contact_60nm": "fem_contact_60nm.npz",
+}
+
+
+def fem_filename(pattern_name: str) -> str:
+    return FEM_FILENAMES.get(pattern_name, f"fem_{pattern_name}.npz")
+
+
+def build_fem(
+    pattern_name: str,
+    config: LithoConfig,
+    doses: Sequence[float],
+    focus: Sequence[float],
+    *,
+    threshold: float | None = None,
+    calibration_path: str | Path = "results/calibration.json",
+    process: ProcessConfig | None = None,
+    n_jobs: int = 1,
+    model: str = "develop",
+    psm: str | None = None,
+) -> FEM:
+    spec = get_pattern(pattern_name)
+    mask = spec.build(**({"psm": psm} if psm else {}))
+    resist, source, th = resist_for(pattern_name, config, calibration_path)
+    if threshold is not None:
+        resist.threshold = float(threshold)
+        th = float(threshold)
+        source = "explicit"
+    proc = process or config.process
+    fem = focus_exposure_matrix(
+        mask,
+        config.optical,
+        resist,
+        doses,
+        focus,
+        n_jobs=n_jobs,
+        model=model,
+        meta={
+            "pattern": pattern_name,
+            "target_cd_nm": spec.target_cd_nm,
+            "cd_tolerance_pct": spec.cd_tolerance_pct,
+            "nominal_dose": 1.0,
+            "nominal_focus_nm": 0.0,
+            "calibrated_threshold": th,
+            "threshold_source": source,
+            "process": proc.to_dict(),
+            "builder": spec.builder,
+            "builder_kwargs": spec.builder_kwargs,
+        },
+    )
+    return fem
+
+
+def fem_metrics(fem: FEM, *, compute_ellipse: bool = True) -> Dict[str, Any]:
+    proc = ProcessConfig.from_dict(fem.meta.get("process", {}))
+    w = window_summary(
+        fem,
+        el_target=proc.el_target_pct,
+        dof_target=proc.dof_target_nm,
+        compute_ellipse=compute_ellipse,
+    )
+    rect = w["rectangle"]
+    ell = w["ellipse"]
+    return {
+        "pattern": fem.meta.get("pattern", "unknown"),
+        "target_cd_nm": w["target_cd_nm"],
+        "cd_tolerance_pct": w["cd_tolerance_pct"],
+        "calibrated_threshold": fem.meta.get("calibrated_threshold"),
+        "threshold_source": fem.meta.get("threshold_source"),
+        "dof_at_5pct_el_nm": w["dof_at_el_target_nm"],
+        "el_at_100nm_dof_pct": w["el_at_dof_target_pct"],
+        "rect_dof_nm": rect.get("dof_nm"),
+        "rect_el_pct": rect.get("el_pct"),
+        "rect_area_pct_nm": rect.get("area"),
+        "rect_center_dose": rect.get("center_dose"),
+        "rect_center_focus_nm": rect.get("center_focus_nm"),
+        "ellipse_area_pct_nm": ell.get("area"),
+        "ellipse_el_pct": ell.get("el_pct"),
+        "ellipse_dof_nm": ell.get("dof_nm"),
+        "ellipse_center_dose": ell.get("center_dose"),
+        "ellipse_center_focus_nm": ell.get("center_focus_nm"),
+        "meef": w["meef"].get("meef"),
+        "meef_status": w["meef"].get("status"),
+        "nils_center": w["nils_at_nominal"],
+        "spec_fraction": w["spec_fraction"],
+        "n_doses": int(fem.doses.size),
+        "n_focus": int(fem.focus.size),
+        "fem_samples": int(fem.doses.size * fem.focus.size),
+        "fem_runtime_s": fem.meta.get("runtime_s"),
+        "model": fem.meta.get("model"),
+        "el_dof": w["el_dof"],
+        "spec_mask": w["spec_mask"],
+        "rectangle": rect,
+        "ellipse": ell,
+    }
+
+
+CSV_COLUMNS = [
+    "pattern",
+    "target_cd_nm",
+    "cd_tolerance_pct",
+    "calibrated_threshold",
+    "dof_at_5pct_el_nm",
+    "el_at_100nm_dof_pct",
+    "rect_dof_nm",
+    "rect_el_pct",
+    "rect_area_pct_nm",
+    "rect_center_dose",
+    "rect_center_focus_nm",
+    "ellipse_area_pct_nm",
+    "ellipse_el_pct",
+    "ellipse_dof_nm",
+    "ellipse_center_dose",
+    "ellipse_center_focus_nm",
+    "meef",
+    "nils_center",
+    "spec_fraction",
+    "n_doses",
+    "n_focus",
+    "fem_samples",
+    "fem_runtime_s",
+    "model",
+]
+
+
+def write_process_windows_csv(rows: Iterable[Dict[str, Any]], path: str | Path) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = list(rows)
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS, extrasaction="ignore")
+        writer.writeheader()
+        for r in rows:
+            writer.writerow({k: jsonable(r.get(k)) for k in CSV_COLUMNS})
+
+
+def metrics_for_json(metrics: Dict[str, Any]) -> Dict[str, Any]:
+    out = {}
+    for k, v in metrics.items():
+        if k == "spec_mask":
+            out[k] = v.astype(int).tolist() if isinstance(v, np.ndarray) else v
+        elif k == "el_dof":
+            out[k] = {kk: jsonable(vv) for kk, vv in v.items()}
+        else:
+            out[k] = jsonable(v)
+    return out
