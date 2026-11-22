@@ -5,8 +5,6 @@ Run:  python scripts/contrast_scan.py
 
 from __future__ import annotations
 
-import numpy as np
-
 from litho.config import OpticalConfig
 from litho.imaging import abbe_image, image_contrast
 from litho.masks import line_space

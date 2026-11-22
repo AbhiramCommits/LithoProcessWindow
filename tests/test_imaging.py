@@ -12,7 +12,7 @@ from litho.imaging import (
     incoherent_image,
     tcc_image,
 )
-from litho.masks import contact_array, line_space, Mask
+from litho.masks import Mask, contact_array, line_space
 
 
 @pytest.fixture(scope="module")

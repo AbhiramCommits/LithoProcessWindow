@@ -75,7 +75,7 @@
   "ellipse_dof_nm": 118.81357939830359,
   "ellipse_el_pct": 14.301358441537781,
   "fem_file": "results/fem_contact_60nm.npz",
-  "fem_runtime_s": 30.593790207989514,
+  "fem_runtime_s": 9.076780958101153,
   "fem_samples": 525,
   "meef": 3.4184507909070874,
   "meef_status": "ok",

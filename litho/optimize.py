@@ -25,7 +25,7 @@ import torch
 from scipy.optimize import minimize
 from scipy.special import expit
 
-from .config import LithoConfig, OpticalConfig, OptimConfig, ResistConfig
+from .config import LithoConfig
 from .imaging import annular_source
 from .masks import Mask, with_bias, with_sraf
 from .patterns import PatternSpec, get_pattern
@@ -340,16 +340,16 @@ class TorchModel:
         w = torch.as_tensor(sraf_width_nm, dtype=self.dtype)
         o = torch.as_tensor(sraf_offset_nm, dtype=self.dtype)
         t = self.render_mask(bias, w, o)
-        I = self.aerial(t, torch.stack([focus_nm]))
-        R = self.resist_profile(self.blur(I), torch.stack([dose]))
+        intensity = self.aerial(t, torch.stack([focus_nm]))
+        R = self.resist_profile(self.blur(intensity), torch.stack([dose]))
         return float((self.soft_cd(R) + self.cd_offset)[0])
 
     # ---------------------------------------------------------------- losses
     def stencil_cd(self, dose, focus_nm, bias_nm, sraf_width_nm, sraf_offset_nm):
         t = self.render_mask(bias_nm, sraf_width_nm, sraf_offset_nm)
         focus_unique = focus_nm + self.unique_focus
-        I = self.aerial(t, focus_unique)
-        I_points = I[self.inverse]
+        intensity = self.aerial(t, focus_unique)
+        I_points = intensity[self.inverse]
         dose_points = dose * (1.0 + self.dose_offsets)
         R = self.resist_profile(self.blur(I_points), dose_points)
         return self.soft_cd(R) + self.cd_offset
@@ -389,8 +389,8 @@ class TorchModel:
             params["bias_nm"], params["sraf_width_nm"], params["sraf_offset_nm"]
         )
         focus_unique = params["focus_nm"] + self.unique_focus_np
-        I = self.aerial_np(t, focus_unique)
-        I_points = I[self.inverse_np]
+        intensity = self.aerial_np(t, focus_unique)
+        I_points = intensity[self.inverse_np]
         doses = params["dose"] * (1.0 + self.points_np[:, 0] / 100.0)
         Iblur = np.fft.ifft(
             np.fft.fft(I_points, axis=-1) * self.G_np[None, :], axis=-1
@@ -834,7 +834,6 @@ def optimize_pattern(
     """Full two-stage optimisation followed by NumPy FEM/yield re-evaluation."""
     from .calibrate import calibrate_threshold
     from .experiments import build_fem_from_mask, fem_metrics
-    from .window import FEM
     from .yield_model import monte_carlo_yield
 
     t_all = time.perf_counter()

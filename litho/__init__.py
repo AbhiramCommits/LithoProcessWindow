@@ -51,6 +51,7 @@ __all__ = [
     "develop",
     "threshold_cd",
     "measure_cd",
+    "CDResult",
     "nilS",
     "simulate",
     "load_config",

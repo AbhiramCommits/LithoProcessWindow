@@ -12,7 +12,7 @@ complex transmission ``-0.245`` for the dark features, i.e. 6% intensity and a
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, NamedTuple
+from typing import Any, Dict, NamedTuple
 
 import numpy as np
 

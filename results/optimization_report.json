@@ -1,6 +1,6 @@
 {
   "config": "configs/arf_immersion.yaml",
-  "generated_utc": "2026-11-22T07:30:53Z",
+  "generated_utc": "2026-11-22T07:39:43.332522+00:00",
   "gradient_check": {
     "autograd": {
       "bias_nm": -16.32561811866357,
@@ -123,7 +123,7 @@
           "ellipse_center_focus_nm": 7.906097512463429e-09,
           "ellipse_dof_nm": 118.81357939830359,
           "ellipse_el_pct": 14.301358441537781,
-          "fem_runtime_s": 30.593790207989514,
+          "fem_runtime_s": 9.076780958101153,
           "fem_samples": 525,
           "meef": 3.4184507909070874,
           "meef_status": "ok",
@@ -731,11 +731,11 @@
           "threshold_source": "calibration:results/calibration.json"
         },
         "yield": {
-          "cd_3sigma_high_nm": 65.67599939007133,
-          "cd_3sigma_low_nm": 53.216839512288026,
-          "cd_3sigma_range_nm": 12.459159877783293,
-          "cd_mean_nm": 59.44641945117967,
-          "cd_sigma_nm": 2.0765266462972156,
+          "cd_3sigma_high_nm": 65.6572469816489,
+          "cd_3sigma_low_nm": 53.29372651953388,
+          "cd_3sigma_range_nm": 12.363520462115023,
+          "cd_mean_nm": 59.47548675059139,
+          "cd_sigma_nm": 2.060586743685837,
           "cd_spec_nm": [
             54.0,
             66.0
@@ -743,27 +743,27 @@
           "dose_sensitivity_nm_per_ln_dose": 69.52265797357003,
           "failure_counts": {
             "bridge": 0,
-            "cd_too_large": 26,
-            "cd_too_small": 337,
+            "cd_too_large": 2,
+            "cd_too_small": 61,
             "no_print": 0,
             "other": 0,
             "out_of_range": 0
           },
           "failure_fractions": {
             "bridge": 0.0,
-            "cd_too_large": 0.00052,
-            "cd_too_small": 0.00674,
+            "cd_too_large": 0.0002,
+            "cd_too_small": 0.0061,
             "no_print": 0.0,
             "other": 0.0,
             "out_of_range": 0.0
           },
           "meef": 3.496189858422426,
-          "n_cd_valid": 50000,
-          "n_samples": 50000,
+          "n_cd_valid": 10000,
+          "n_samples": 10000,
           "nominal_dose": 1.0,
           "nominal_focus_nm": 0.0,
           "pattern": "contact_60nm",
-          "runtime_s": 298.5505549169611,
+          "runtime_s": 40.7868350839708,
           "seed": 2026,
           "sigmas_3sigma": {
             "dose_pct": 3.0,
@@ -776,41 +776,41 @@
           "target_cd_nm": 60.0,
           "verification": {
             "example_predicted_nm": [
-              57.87948360369657,
-              59.75490741806162,
-              54.77627269773029,
-              53.973121055514284,
-              55.43547313963005
+              63.798379444818764,
+              59.31681150062814,
+              60.034804664743305,
+              60.42606272230615,
+              61.29868786942578
             ],
             "example_simulated_nm": [
-              58.089681438174125,
-              59.81981290668223,
-              55.08561527137687,
-              54.33031464872005,
-              55.599630676695696
+              63.93296547756704,
+              59.37205469200296,
+              60.10664746245209,
+              60.59196541283961,
+              61.45450644514557
             ],
             "fraction_verified": 0.02,
-            "interp_bias_nm": -0.12748550591961344,
-            "interp_max_error_nm": 0.45310142464324343,
-            "interp_mean_error_nm": -0.12748550591961344,
-            "interp_rms_error_nm": 0.15156524124225482,
-            "n_requested": 1000,
-            "n_verified": 1000,
+            "interp_bias_nm": -0.11957507240697733,
+            "interp_max_error_nm": 0.5120497357429485,
+            "interp_mean_error_nm": -0.11957507240697733,
+            "interp_rms_error_nm": 0.14331930784442742,
+            "n_requested": 200,
+            "n_verified": 200,
             "requested_fraction": 0.02,
             "status": "ok"
           },
-          "yield": 0.99274,
-          "yield_loss_total": 0.007260000000000044
+          "yield": 0.9937,
+          "yield_loss_total": 0.006299999999999972
         }
       },
       "baseline_fem_file": "results/fem_contact_60nm.npz",
       "baseline_yield_file": "results/yield_contact_60nm.json",
       "deltas": {
         "cd_sigma_nm": {
-          "after": 2.0710258456796047,
-          "before": 2.0765266462972156,
-          "delta": -0.005500800617610935,
-          "delta_pct": -0.2649039263435293
+          "after": 2.0551467625408475,
+          "before": 2.060586743685837,
+          "delta": -0.0054399811449896696,
+          "delta_pct": -0.2640015598304298
         },
         "dof_at_5pct_el_nm": {
           "after": 140.0,
@@ -843,10 +843,10 @@
           "delta_pct": 18.846153846153854
         },
         "yield": {
-          "after": 0.99284,
-          "before": 0.99274,
-          "delta": 9.999999999998899e-05,
-          "delta_pct": 0.010073130930554727
+          "after": 0.9936,
+          "before": 0.9937,
+          "delta": -9.999999999998899e-05,
+          "delta_pct": -0.010063399416321726
         }
       },
       "fem_optimized_file": "results/fem_opt_contact_60nm.npz",
@@ -945,7 +945,7 @@
           "ellipse_center_focus_nm": -3.915232527248013e-09,
           "ellipse_dof_nm": 130.19350379164453,
           "ellipse_el_pct": 14.71327661338064,
-          "fem_runtime_s": 8.57030341704376,
+          "fem_runtime_s": 8.672828833921812,
           "fem_samples": 525,
           "meef": 3.4103711301191595,
           "meef_status": "ok",
@@ -1553,11 +1553,11 @@
           "threshold_source": "optimized-design recalibration"
         },
         "yield": {
-          "cd_3sigma_high_nm": 65.65991724384617,
-          "cd_3sigma_low_nm": 53.233762169768546,
-          "cd_3sigma_range_nm": 12.426155074077627,
-          "cd_mean_nm": 59.44683970680736,
-          "cd_sigma_nm": 2.0710258456796047,
+          "cd_3sigma_high_nm": 65.64136028392025,
+          "cd_3sigma_low_nm": 53.31047970867517,
+          "cd_3sigma_range_nm": 12.330880575245086,
+          "cd_mean_nm": 59.47591999629771,
+          "cd_sigma_nm": 2.0551467625408475,
           "cd_spec_nm": [
             54.0,
             66.0
@@ -1565,27 +1565,27 @@
           "dose_sensitivity_nm_per_ln_dose": 70.57026732333681,
           "failure_counts": {
             "bridge": 0,
-            "cd_too_large": 23,
-            "cd_too_small": 335,
+            "cd_too_large": 2,
+            "cd_too_small": 62,
             "no_print": 0,
             "other": 0,
             "out_of_range": 0
           },
           "failure_fractions": {
             "bridge": 0.0,
-            "cd_too_large": 0.00046,
-            "cd_too_small": 0.0067,
+            "cd_too_large": 0.0002,
+            "cd_too_small": 0.0062,
             "no_print": 0.0,
             "other": 0.0,
             "out_of_range": 0.0
           },
           "meef": 3.522832834572654,
-          "n_cd_valid": 50000,
-          "n_samples": 50000,
+          "n_cd_valid": 10000,
+          "n_samples": 10000,
           "nominal_dose": 1.0136478336172716,
           "nominal_focus_nm": 9.31076686932881e-05,
           "pattern": "contact_60nm",
-          "runtime_s": 0.3872640000190586,
+          "runtime_s": 0.3805818749824539,
           "seed": 2026,
           "sigmas_3sigma": {
             "dose_pct": 3.0,
@@ -1606,12 +1606,12 @@
             "requested_fraction": 0.0,
             "status": "not_verified"
           },
-          "yield": 0.99284,
-          "yield_loss_total": 0.007160000000000055
+          "yield": 0.9936,
+          "yield_loss_total": 0.006399999999999961
         }
       },
       "pattern": "contact_60nm",
-      "runtime_s": 31.12030658405274,
+      "runtime_s": 30.913615375058725,
       "setpoint": {
         "dose": 1.0136478336172716,
         "focus_nm": 9.31076686932881e-05
@@ -2596,7 +2596,7 @@
         "initial_loss": 10.659480849333328,
         "iterations": 160,
         "optimizer": "Adam",
-        "runtime_s": 1.1627840419532731
+        "runtime_s": 0.9668522080173716
       },
       "stage2_mask": {
         "best_iteration": 154,
@@ -3742,7 +3742,7 @@
         "iterations": 160,
         "lbfgsb": null,
         "optimizer": "Adam",
-        "runtime_s": 0.9664372080005705,
+        "runtime_s": 0.9980850419960916,
         "sraf_offset_nm": 0.0,
         "sraf_width_nm": 0.0
       },
@@ -3826,7 +3826,7 @@
           "ellipse_center_focus_nm": 7.837441937115756e-08,
           "ellipse_dof_nm": 204.12844235223554,
           "ellipse_el_pct": 6.60888775879741,
-          "fem_runtime_s": 0.08208691701292992,
+          "fem_runtime_s": 0.06639237503986806,
           "fem_samples": 525,
           "meef": 4.244886664173293,
           "meef_status": "ok",
@@ -4466,7 +4466,7 @@
           "nominal_dose": 1.0,
           "nominal_focus_nm": 0.0,
           "pattern": "dense_45nm",
-          "runtime_s": 3.8520949999801815,
+          "runtime_s": 2.792928499984555,
           "seed": 2026,
           "sigmas_3sigma": {
             "dose_pct": 3.0,
@@ -4648,7 +4648,7 @@
           "ellipse_center_focus_nm": -4.664576630621189e-08,
           "ellipse_dof_nm": 191.3286869921869,
           "ellipse_el_pct": 7.315032786132766,
-          "fem_runtime_s": 0.073194875032641,
+          "fem_runtime_s": 0.07116845902055502,
           "fem_samples": 525,
           "meef": 4.232491675918709,
           "meef_status": "ok",
@@ -5288,7 +5288,7 @@
           "nominal_dose": 1.0071131340232313,
           "nominal_focus_nm": -4.9561417144757154e-05,
           "pattern": "dense_45nm",
-          "runtime_s": 0.048619500012136996,
+          "runtime_s": 0.04323237494099885,
           "seed": 2026,
           "sigmas_3sigma": {
             "dose_pct": 3.0,
@@ -5314,7 +5314,7 @@
         }
       },
       "pattern": "dense_45nm",
-      "runtime_s": 7.925216375035234,
+      "runtime_s": 6.473700208938681,
       "setpoint": {
         "dose": 1.0071131340232313,
         "focus_nm": -4.9561417144757154e-05
@@ -6299,7 +6299,7 @@
         "initial_loss": 42.3911948415172,
         "iterations": 160,
         "optimizer": "Adam",
-        "runtime_s": 3.15441670792643
+        "runtime_s": 2.99005008302629
       },
       "stage2_mask": {
         "best_iteration": 157,
@@ -7445,7 +7445,7 @@
         "iterations": 160,
         "lbfgsb": null,
         "optimizer": "Adam",
-        "runtime_s": 3.123628083965741,
+        "runtime_s": 3.0524088750826195,
         "sraf_offset_nm": 0.0,
         "sraf_width_nm": 0.0
       },
@@ -7529,7 +7529,7 @@
           "ellipse_center_focus_nm": 0.0,
           "ellipse_dof_nm": 70.71067811865468,
           "ellipse_el_pct": 14.14213562373094,
-          "fem_runtime_s": 0.0982347090030089,
+          "fem_runtime_s": 0.08610337506979704,
           "fem_samples": 525,
           "meef": 1.124961850645036,
           "meef_status": "ok",
@@ -8169,7 +8169,7 @@
           "nominal_dose": 1.0,
           "nominal_focus_nm": 0.0,
           "pattern": "semi_isolated_50nm",
-          "runtime_s": 5.519967459025793,
+          "runtime_s": 3.3829520840663463,
           "seed": 2026,
           "sigmas_3sigma": {
             "dose_pct": 3.0,
@@ -8351,7 +8351,7 @@
           "ellipse_center_focus_nm": 1.5051577226351935e-10,
           "ellipse_dof_nm": 91.41740978830876,
           "ellipse_el_pct": 10.876077191118194,
-          "fem_runtime_s": 0.12792574998456985,
+          "fem_runtime_s": 0.10653445799835026,
           "fem_samples": 525,
           "meef": 1.0610606618038219,
           "meef_status": "ok",
@@ -8991,7 +8991,7 @@
           "nominal_dose": 0.9128358730365649,
           "nominal_focus_nm": 0.0001564589223672926,
           "pattern": "semi_isolated_50nm",
-          "runtime_s": 0.05478487501386553,
+          "runtime_s": 0.04646983300335705,
           "seed": 2026,
           "sigmas_3sigma": {
             "dose_pct": 3.0,
@@ -9017,7 +9017,7 @@
         }
       },
       "pattern": "semi_isolated_50nm",
-      "runtime_s": 12.392659540986642,
+      "runtime_s": 11.022448292002082,
       "setpoint": {
         "dose": 0.9128358730365649,
         "focus_nm": 0.0001564589223672926
@@ -10002,7 +10002,7 @@
         "initial_loss": 89.69493585803824,
         "iterations": 160,
         "optimizer": "Adam",
-        "runtime_s": 5.687252999981865
+        "runtime_s": 5.227000541053712
       },
       "stage2_mask": {
         "best_iteration": 159,
@@ -11148,14 +11148,14 @@
         "iterations": 160,
         "lbfgsb": null,
         "optimizer": "Adam",
-        "runtime_s": 6.115121416980401,
+        "runtime_s": 5.3366739170160145,
         "sraf_offset_nm": 64.26944049305203,
         "sraf_width_nm": 6.126970629738001
       },
       "target_cd_nm": 50.0
     }
   },
-  "runtime_s": 51.7154739999678,
+  "runtime_s": 48.64000983303413,
   "seed": 2026,
   "versions": {
     "matplotlib": "3.11.2",

@@ -343,6 +343,7 @@ def monte_carlo_yield(
     verification_max: int = 2000,
     meef: float | None = None,
     name: str = "",
+    return_samples: bool = False,
 ) -> Dict[str, Any]:
     """Monte-Carlo CD-yield analysis on the interpolated FEM surface."""
     t0 = time.perf_counter()
@@ -373,6 +374,9 @@ def monte_carlo_yield(
             "runtime_s": float(time.perf_counter() - t0),
         }
     )
+    if return_samples:
+        ok = np.isfinite(cd) & (status == STATUS_OK)
+        summary["cd_samples_nm"] = cd[ok].copy()
     return summary
 
 

@@ -10,7 +10,7 @@ import numpy as np
 
 from .calibrate import calibrate_threshold
 from .config import LithoConfig, ProcessConfig, ResistConfig
-from .masks import with_bias
+from .masks import Mask, with_bias
 from .patterns import get_pattern
 from .utils import jsonable, read_json
 from .window import FEM, focus_exposure_matrix, window_summary

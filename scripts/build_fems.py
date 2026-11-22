@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import numpy as np  # noqa: E402
 
 from litho.cli import parse_range  # noqa: E402
 from litho.config import load_config  # noqa: E402
@@ -27,7 +26,7 @@ from litho.experiments import (  # noqa: E402
     metrics_for_json,
     write_process_windows_csv,
 )
-from litho.patterns import DEFAULT_PATTERNS, get_pattern  # noqa: E402
+from litho.patterns import DEFAULT_PATTERNS  # noqa: E402
 from litho.utils import write_json  # noqa: E402
 
 

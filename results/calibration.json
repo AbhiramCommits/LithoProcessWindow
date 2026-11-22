@@ -1,7 +1,7 @@
 {
   "calibrated_threshold": 0.2667228248823225,
-  "config": "configs/arf_immersion.yaml",
-  "generated_utc": "2026-11-22T07:08:11.597186+00:00",
+  "config": "LithoConfig(optical=OpticalConfig(wavelength_nm=193.0, NA=1.35, sigma_inner=0.6, sigma_outer=0.9, immersion_index=1.44, polarization=False, n_source_radial=4, n_source_angular=12, defocus_model='exact'), resist=ResistConfig(threshold=0.3, contrast_n=12.0, dose_nominal=1.0, dill_A=None, dill_B=None, dill_C=None, acid_diffusion_sigma_nm=4.0), process=ProcessConfig(target_cd_nm=None, cd_tolerance_pct=10.0, el_target_pct=5.0, dof_target_nm=100.0, dose_3sigma_pct=3.0, focus_3sigma_nm=45.0, mask_cd_3sigma_nm=1.5, threshold_3sigma_pct=2.0, topography_nm=10.0, tilt_nm_per_mm=2.0, field_mm=1.0), optim=OptimConfig(corner_dose_offsets_pct=(-6.0, 0.0, 6.0), corner_focus_offsets_nm=(-60.0, 0.0, 60.0), lambda_cd_var=0.25, lambda_window_area=0.002, cd_tol_pct=10.0, softness_nm=0.6, lr=0.05, iterations=160, window_dose_halfwidth_pct=12.0, window_focus_halfwidth_nm=120.0, window_grid=9, seed=2026))",
+  "generated_utc": "2026-11-22T07:38:23.984314+00:00",
   "optical": {
     "NA": 1.35,
     "defocus_model": "exact",
@@ -37,7 +37,6 @@
       "n_brackets": 1,
       "psm": "binary",
       "roundtrip_error_nm": -3.402078050385171e-07,
-      "runtime_s": 2.2314153750194237,
       "scan_points": 260,
       "target_cd_nm": 60.0,
       "threshold": 0.1509119395023599
@@ -64,7 +63,6 @@
       "n_brackets": 1,
       "psm": "binary",
       "roundtrip_error_nm": -8.34948854162576e-05,
-      "runtime_s": 0.012345416005700827,
       "scan_points": 260,
       "target_cd_nm": 45.0,
       "threshold": 0.2667228248823225
@@ -90,7 +88,6 @@
       "n_brackets": 1,
       "psm": "binary",
       "roundtrip_error_nm": -9.99283201963408e-07,
-      "runtime_s": 0.01745766692329198,
       "scan_points": 260,
       "target_cd_nm": 50.0,
       "threshold": 0.42995074133256544
@@ -106,7 +103,7 @@
     "dose_nominal": 1.0,
     "threshold": 0.3
   },
-  "runtime_s": 4.538138166069984,
+  "seed": 2026,
   "versions": {
     "matplotlib": "3.11.2",
     "numpy": "2.4.6",

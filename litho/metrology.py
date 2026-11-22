@@ -349,7 +349,6 @@ def nilS(
     if arr.ndim == 1:
         n = arr.size
         c = int(np.argmax(arr) if high else np.argmin(arr))
-        half = 0.5 * cd_nm / grid_nm
         xg = (np.arange(n) - 0.5 * (n - 1)) * grid_nm
         logi = np.log(np.maximum(arr, _TINY))
         grad = np.gradient(logi, grid_nm)

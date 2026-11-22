@@ -75,7 +75,7 @@
   "ellipse_dof_nm": 70.71067811865468,
   "ellipse_el_pct": 14.14213562373094,
   "fem_file": "results/fem_semi_isolated_50nm.npz",
-  "fem_runtime_s": 0.0982347090030089,
+  "fem_runtime_s": 0.08610337506979704,
   "fem_samples": 525,
   "meef": 1.124961850645036,
   "meef_status": "ok",

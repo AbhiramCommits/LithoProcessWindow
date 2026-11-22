@@ -75,7 +75,7 @@
   "ellipse_dof_nm": 204.12844235223554,
   "ellipse_el_pct": 6.60888775879741,
   "fem_file": "results/fem_dense45.npz",
-  "fem_runtime_s": 0.08208691701292992,
+  "fem_runtime_s": 0.06639237503986806,
   "fem_samples": 525,
   "meef": 4.244886664173293,
   "meef_status": "ok",

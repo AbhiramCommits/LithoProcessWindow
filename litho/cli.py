@@ -21,7 +21,7 @@ import glob
 import sys
 import time
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 import numpy as np
 
@@ -128,7 +128,7 @@ def _fmt(v, nd=3) -> str:
 
 def _yield(args: argparse.Namespace) -> int:
     from .config import ProcessConfig
-    from .utils import jsonable, write_json
+    from .utils import write_json
     from .yield_model import (
         monte_carlo_yield,
         sensitivity,
@@ -212,7 +212,6 @@ def _optimize(args: argparse.Namespace) -> int:
     from .config import load_config as _load
     from .experiments import (
         fem_filename,
-        fem_metrics,
         opt_fem_filename,
         yield_filename,
     )
