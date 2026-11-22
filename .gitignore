@@ -10,3 +10,7 @@ htmlcov/
 .DS_Store
 .ipynb_checkpoints/
 *.swp
+results_quick/
+figures_quick/
+results_ci/
+figures_ci/

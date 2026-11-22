@@ -1,0 +1,155 @@
+{
+  "abbe_vs_tcc": {
+    "kernels": {
+      "1": {
+        "max_abs_difference": 0.027923180749145238,
+        "relative_rms": 0.08548673930654875
+      },
+      "2": {
+        "max_abs_difference": 0.02593646290896623,
+        "relative_rms": 0.046847518444591826
+      },
+      "20": {
+        "max_abs_difference": 2.7755575615628914e-16,
+        "relative_rms": 4.792177009828883e-16
+      }
+    },
+    "tolerance_relative_rms": 0.01
+  },
+  "bossung": {
+    "cd_at_minus_120_nm": 46.858140548930635,
+    "cd_at_plus_120_nm": 46.858140548930635,
+    "cd_best_focus_nm": 44.999916505114584,
+    "curvature_nm_per_nm2": 0.0002402208970078355,
+    "r2": 0.966180200938888,
+    "smile_margin_nm": 1.858224043816051
+  },
+  "calibration": {
+    "patterns": {
+      "contact_60nm": {
+        "fast_path_error_nm": 7.991502570803277e-09,
+        "roundtrip_error_nm": -3.402078050385171e-07,
+        "threshold": 0.1509119395023599
+      },
+      "dense_45nm": {
+        "fast_path_error_nm": -0.004990380253161675,
+        "roundtrip_error_nm": -8.34948854162576e-05,
+        "threshold": 0.2667228248823225
+      },
+      "semi_isolated_50nm": {
+        "fast_path_error_nm": -4.036792233819142e-09,
+        "roundtrip_error_nm": -9.99283201963408e-07,
+        "threshold": 0.42995074133256544
+      }
+    },
+    "tolerance_nm": 0.1
+  },
+  "config": "configs/arf_immersion.yaml",
+  "defocus_contrast": {
+    "monotonic_decreasing": true,
+    "values": {
+      "0.0": 0.29437116575027045,
+      "120.0": 0.10269053371792844,
+      "40.0": 0.2653056540884872,
+      "80.0": 0.19078505539505652
+    }
+  },
+  "dose_sensitivity": {
+    "fd_0p2pct": -99.9663817195894,
+    "fd_1pct": -100.20550831999783,
+    "fd_convergence_relative": 0.0023920701769439613,
+    "nils_relation": -96.33183556954256,
+    "nils_relation_relative_error": 0.037729439375449696,
+    "tolerance_fd": 0.01,
+    "tolerance_nils": 0.08
+  },
+  "energy_conservation": {
+    "max_deviation": 6.661338147750939e-16,
+    "measured": {
+      "0.0": {
+        "max_abs_deviation_1d": 6.661338147750939e-16,
+        "max_abs_deviation_2d": 6.661338147750939e-16
+      },
+      "40.0": {
+        "max_abs_deviation_1d": 6.661338147750939e-16,
+        "max_abs_deviation_2d": 6.661338147750939e-16
+      },
+      "80.0": {
+        "max_abs_deviation_1d": 6.661338147750939e-16,
+        "max_abs_deviation_2d": 6.661338147750939e-16
+      }
+    },
+    "tolerance": 0.01
+  },
+  "gradient_check": {
+    "loss_abs_difference": 7.531752999057062e-13,
+    "max_relative_error": 9.617017248384185e-06,
+    "relative_error": {
+      "bias_nm": 3.820658436976915e-09,
+      "dose": 1.89713440007579e-06,
+      "focus_nm": 3.2366684783286824e-09,
+      "sraf_offset_nm": 9.617017248384185e-06,
+      "sraf_width_nm": 6.062315691567886e-08
+    },
+    "tolerance": 0.01
+  },
+  "interpolation": {
+    "contact_60nm": {
+      "max_error_nm": 0.5120497357429485,
+      "n_verified": 200,
+      "rms_error_nm": 0.14331930784442742,
+      "tolerance_max_nm": 5.0,
+      "tolerance_rms_nm": 1.0
+    },
+    "dense_45nm": {
+      "max_error_nm": 0.6274670433962939,
+      "n_verified": 2000,
+      "rms_error_nm": 0.16028015905924964,
+      "tolerance_max_nm": 5.0,
+      "tolerance_rms_nm": 1.0
+    },
+    "semi_isolated_50nm": {
+      "max_error_nm": 0.25165859095314147,
+      "n_verified": 2000,
+      "rms_error_nm": 0.06637883400664327,
+      "tolerance_max_nm": 5.0,
+      "tolerance_rms_nm": 1.0
+    }
+  },
+  "k1_resolution": {
+    "110.0": {
+      "contrast": 0.52939857305157,
+      "k1": 0.38471502590673573
+    },
+    "180.0": {
+      "contrast": 0.7931150817152616,
+      "k1": 0.6295336787564768
+    },
+    "60.0": {
+      "contrast": 0.0,
+      "k1": 0.20984455958549222
+    },
+    "75.0": {
+      "contrast": 0.0,
+      "k1": 0.2623056994818653
+    },
+    "88.0": {
+      "contrast": 0.28892526751934067,
+      "k1": 0.3077720207253886
+    }
+  },
+  "subpixel_metrology": {
+    "error_nm": 7.105427357601002e-15,
+    "expected_cd_nm": 24.6,
+    "measured_cd_nm": 24.599999999999994,
+    "tolerance_nm": 0.05
+  },
+  "versions": {
+    "matplotlib": "3.11.2",
+    "numpy": "2.4.6",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.11.14",
+    "scipy": "1.17.1",
+    "torch": "2.15.0"
+  }
+}
