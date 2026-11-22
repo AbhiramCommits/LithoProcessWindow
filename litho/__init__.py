@@ -116,7 +116,7 @@ def simulate(
 
     from .imaging import image_contrast
 
-    contrast = image_contrast(intensity, meta, profile=profile)
+    contrast = image_contrast(intensity, meta)
     return {
         "cd_nm": float(cd_res.cd_nm),
         "nils": float(nils),
