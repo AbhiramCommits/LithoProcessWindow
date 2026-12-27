@@ -289,7 +289,7 @@ focus 20 nm, bias 0, SRAF 14/50 nm). Maximum relative error **9.617 × 10⁻⁶*
 
 `pytest -q` passes **37 tests**. `python scripts/validate.py` re-measures the
 same checks and writes [`results/validation.json`](results/validation.json).
-Tolerances are the assertions in `tests/`; measured values are from this build.
+Tolerances are the assertions in `tests/`; I measured the values on my M3 MacBook Air.
 
 | check | tolerance | measured |
 |---|---:|---|
